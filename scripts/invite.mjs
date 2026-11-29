@@ -9,7 +9,7 @@ if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
   console.error("Usage: npm run admin:invite -- you@example.com");
   process.exit(1);
 }
-const raw = process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
+const raw = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING;
 if (!raw) {
   console.error("Set DATABASE_URL (local) or POSTGRES_URL (Supabase).");
   process.exit(1);

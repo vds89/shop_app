@@ -4,7 +4,7 @@ import pg from "pg";
 import { seedProducts } from "../src/data/seed.ts";
 
 pg.types.setTypeParser(20, (v) => Number(v));
-const raw = process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
+const raw = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING;
 if (!raw) {
   console.error("Set DATABASE_URL (local) or POSTGRES_URL (Supabase).");
   process.exit(1);
