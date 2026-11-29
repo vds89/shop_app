@@ -24,6 +24,31 @@ Stage 1 `start` (storefront) and stage 2 `admin` (owner operations) are implemen
 - `npx tsc --noEmit`, `npm run lint`, `npm run build`: pass.
 - Against a real local PostgreSQL (UTF-8): migrations applied and are idempotent; seed ok; storefront pages 200; admin flow in browser: invite → activation with TOTP → login → MFA → create product with `Ø € « »` text → publish blocked without photo → invalid image rejected → valid photo accepted → publish → public page with correct JSON-LD price → `/media` served with public cache headers → ZIP export → stock change (negative rejected) → duplicate → delete draft → unpublish → public 404. RLS confirmed enabled on all 11 tables.
 
+## Stage 3 — checkout (done locally, sandbox only)
+**Decisions:** Stripe Checkout (hosted) behind a provider adapter, as the brief specifies; PayPal can be added later through Stripe (check availability in your Stripe account) or as a second adapter. The buyer gives only email + delivery country + terms on our site; name and address are collected by the payment page (restricted to the chosen country), which keeps personal data in our database to a minimum until payment. A fake provider (labelled simulation page) runs the identical webhook code for local tests. Idempotency, locking and uniqueness live in PostgreSQL.
+
+- **Quote:** recomputed server-side from the database for destination, stock, price and shipping; client prices/shipping are never read. Only approved countries with a shipping price are accepted (shipping is a flat price per country, `PENDING_OWNER`). Tax is not computed or hard-coded (`PENDING_ADVISER`); the total shown is the amount charged. Terms version is recorded per order (`demo-0`, placeholder). Button wording: "Ordina con obbligo di pagare".
+- **Reservation:** one transaction does an atomic conditional `UPDATE … WHERE free stock >= qty` plus order creation. Tested: 8 simultaneous buyers of the last unit → exactly 1 succeeds.
+- **Payment:** a redirect never marks paid; only a verified webhook does. Signature checked on the raw body; each event id is stored in the same transaction as its effect (replays and concurrent duplicates are no-ops; a crash rolls both back so the provider retries). Amount, currency, order reference and the delivery country returned by the processor (must equal the quoted country and still be approved) are verified; any mismatch → paid but **blocked for manual review**, no confirmation email, no shipping.
+- **States kept separate:** payment, fulfilment, stock (held → consumed/released → returned) and fiscal. Transitions are guarded (a paid order is never moved to expired by a late event).
+- **Release:** expired/failed sessions release stock exactly once. If session creation has an ambiguous outcome (timeout/5xx) the reservation is kept and `needs_reconcile` is set; reconcile re-issues the call with the same idempotency key, asks the provider for the session state, and only releases when the provider confirms it cannot be paid (expires it itself if needed). Run from `/admin/orders` ("Riconcilia") or the daily cron.
+- **Guest order page:** `/{it,en}/order/<token>` (unguessable HMAC token, 180-day expiry, `noindex`, `no-referrer`), live status polling, tracking, no account needed. Email links are rebuilt from the secret, not stored.
+- **Withdrawal:** public `/{it,en}/withdrawal` (footer link on every page and a button on the order page); needs order number + email; timestamped (Europe/Rome) on-screen acknowledgement and acknowledgement email queued in the same transaction; admin list with status, delivery date shown separately from return logistics. Legal wording/deadlines are `PENDING_ADVISER`.
+- **Admin:** orders list/filters and detail (state panel, items as purchased, customer/address, review banner, outbox, audit log), mark shipped (carrier + tracking + explicit confirmation → shipping email), mark delivered, partial/full refunds (bounded, idempotency key, failed attempts recorded visibly, refund email), "return to stock after inspection" (separate explicit action), resolve manual review (note + confirmation), fiscal queue with status/reference/note and CSV export of minimum fields, withdrawals page, shipping prices per destination. Consequential actions require a confirmation tick and are audit-logged.
+- **Fiscal:** protected work queue only. The shop does **not** issue invoices or transmit to SdI, and says so; Stripe receipts are not fiscal documents. Fiscal decision matrix, VAT regime, invoice timing and credit notes remain for the accountant.
+- **Outbox:** emails are stored transactionally and flushed after commit; the only adapter is a **fake that stores but does not deliver** (status "fake", visible in the order). A real provider is a launch blocker.
+- **Refund/dispute events** from the provider update the order (`charge.refunded`, `charge.dispute.created` → review).
+
+## Verified (stage 3)
+- `npx tsc --noEmit`, `npm run lint`, `npm run build`: pass. `npm test`: **15 integration tests pass** against a real PostgreSQL: server-side quote rules; last-unit race; paid only via signed webhook and only once; replay and 5 concurrent duplicates; bad/missing/tampered signatures rejected; amount/currency/country mismatch → blocked, no email, cannot ship; unknown session ignored; expiry releases once and late expiry never un-pays; reconcile; refund bounds + emails + stock returned only on explicit action; shipping rules; guest withdrawal needs ref+email and is acknowledged; token binding/expiry; fail-closed config (live keys, fake provider in production).
+- Browser walkthrough with the fake provider: cart → checkout (shipping and total update by country) → simulated payment → order page (cart cleared) → guest withdrawal (wrong email rejected, correct accepted with timestamp) → admin ship / partial refund / fiscal CSV; unsigned webhook → 400; cron without secret → 404.
+
+## Not verified (stage 3)
+- **Nothing was run against Stripe** (no account/keys): real `checkout.sessions.create` parameters (shipping address collection restricted to one country, fixed shipping option, `expires_at`), signature header from real events, `sessions.expire`/`refunds.create`, the shape of `collected_information.shipping_details` on your API version, and the production webhook delivery. Do a test-mode run (card `4242 4242 4242 4242`) and check the order lands as paid; send me logs if anything differs.
+- Payment methods are controlled in the Stripe Dashboard (the current SDK has no per-request method list); keep cards only until delayed methods are tested. Delayed methods are handled safely in code (only `payment_status = paid` marks paid) but their async paths were not exercised.
+- Email delivery, disputes UI beyond flagging, partial-quantity refunds with stock logic, order-link renewal after expiry, rate-limit lockout path, and mobile/screen-reader checks of the new pages are untested. A customer who abandons the payment page keeps the reservation until the 32-minute session expires (released by the Stripe `expired` event or reconcile).
+- Orders created while a country is later revoked remain valid; revocation only blocks new orders.
+- The cron runs once a day on Vercel Hobby; sessions are normally closed by the `expired` webhook, so this is a backstop.
 ## Not verified (needs your Supabase project)
 - **Nothing was run against your real Supabase database or Storage bucket**: I had no credentials. Untested there: SSL/pooler connection (`POSTGRES_URL` on port 6543), the migration run during Vercel build (it falls back to the pooled URL if the direct host is unreachable), signed direct uploads from the browser, and storage reads/writes. First deploy is the real test; send me the Vercel build/runtime logs if anything fails.
 - No automated tests; no 320 px / screen-reader pass of the admin; only the single-product ZIP path was exercised; session expiry, concurrent edits and rate-limit lockout untested.
@@ -36,8 +61,8 @@ Stage 1 `start` (storefront) and stage 2 `admin` (owner operations) are implemen
 - Legal/privacy/terms/returns text, VAT regime, shipping rules, product-safety information (advisers).
 - Decide managed stack (Supabase EU region vs another Postgres + object storage) and commercial hosting (Vercel Pro if Vercel); re-check pricing/terms at that time.
 
-## Next stage: `checkout`
-Sandbox-only Stripe Checkout, server-validated quotes, inventory reservation with last-item race tests, order records with immutable line snapshots, webhooks (signature, dedupe, replay), email adapter (fake locally), guest order lookup, withdrawal flow, fiscal work queue. Needs from owner: approved destinations and carrier rates, Stripe sandbox keys (when they choose to create the account), accountant input on the fiscal decision matrix.
+## Next stage: `launch`
+Readiness review, not go-live: misconfiguration tests, operator guide, backup/restore drill, security headers and rate limits, logging without personal data, alerting for failed payment/fiscal events, real email provider and DNS, legal/consumer texts and GPSR/product checks with advisers, Stripe test-mode smoke tests (success, failure, refund, withdrawal), and the owner/adviser approval record. Needs from the owner: shop identity, approved destinations and carrier rates, adviser sign-off, Stripe test keys, and an email provider.
 
 ## Requirements → tests checklist
 | Requirement | Status |
@@ -50,5 +75,7 @@ Sandbox-only Stripe Checkout, server-validated quotes, inventory reservation wit
 | Anonymous/non-admin cannot reach admin/export | Manual (curl + browser) |
 | Listing pack contents match product, no PII | Manual (single product) |
 | Unapproved/unpublished product not offered publicly | Manual |
-| Accessibility audit (public + admin), 320 px admin | TODO |
-| Automated test suite | TODO |
+| Guest checkout, quote, reservation race, webhook idempotency/mismatch, refunds, withdrawal | Automated (15 tests, real Postgres) + manual (fake provider) |
+| Stripe test-mode end-to-end | TODO (needs Stripe test keys) |
+| Accessibility audit (public + admin + checkout), 320 px admin | TODO |
+| Automated test suite | Checkout only; storefront/admin TODO |

@@ -5,6 +5,8 @@ import type { AdminUser } from "@/lib/auth";
 const links = [
   ["/admin", "Prodotti"],
   ["/admin/orders", "Ordini"],
+  ["/admin/withdrawals", "Recessi"],
+  ["/admin/fiscal", "Fiscale"],
   ["/admin/channels", "Canali"],
   ["/admin/destinations", "Destinazioni"],
 ] as const;

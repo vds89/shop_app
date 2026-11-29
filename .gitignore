@@ -46,3 +46,5 @@ next-env.d.ts
 /data/
 
 /.local-pg/
+
+/vitest.config.timestamp*

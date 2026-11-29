@@ -4,6 +4,7 @@ import { CartView } from "@/components/CartView";
 import { productsFor } from "@/data/products";
 import { dictionaries, isLocale } from "@/lib/i18n";
 import { pageMeta } from "@/lib/seo";
+import { checkoutStatus } from "@/lib/payments/config";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -29,7 +30,7 @@ export default async function Cart({ params }: { params: Promise<{ locale: strin
     <div className="wrap page">
       <h1 className="display text-4xl sm:text-6xl">{t.cart.title}</h1>
       <p className="mb-6 mt-2 text-muted">{t.demoBanner}</p>
-      <CartView locale={locale} catalogue={catalogue} />
+      <CartView locale={locale} catalogue={catalogue} checkoutEnabled={checkoutStatus().enabled} />
     </div>
   );
 }

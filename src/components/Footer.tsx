@@ -9,6 +9,8 @@ export function Footer({ locale }: { locale: Locale }) {
     ["faq", t.nav.faq],
     ["contact", t.nav.contact],
     ["cart", t.nav.cart],
+    ["withdrawal", t.withdrawal.title],
+    ["terms", t.terms.title],
   ] as const;
   return (
     <footer className="mt-24 border-t border-line bg-surface">

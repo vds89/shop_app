@@ -16,7 +16,7 @@ export type CartProduct = {
   oneOff: boolean;
 };
 
-export function CartView({ locale, catalogue }: { locale: Locale; catalogue: CartProduct[] }) {
+export function CartView({ locale, catalogue, checkoutEnabled }: { locale: Locale; catalogue: CartProduct[]; checkoutEnabled: boolean }) {
   const t = dictionaries[locale];
   const { lines, setQty, clear } = useCart();
   const bySlug = new Map(catalogue.map((p) => [p.slug, p]));
@@ -114,12 +114,18 @@ export function CartView({ locale, catalogue }: { locale: Locale; catalogue: Car
         </h2>
         <p className="mt-2 text-2xl font-semibold">{formatPrice(subtotal, locale)}</p>
         <p className="mt-2 text-sm text-muted">{t.cart.shippingTaxes}</p>
-        <button type="button" className="btn mt-4 w-full" disabled aria-describedby="checkout-note">
-          {t.cart.checkout}
-        </button>
-        <p id="checkout-note" className="mt-2 text-sm text-muted">
-          {t.cart.checkoutDisabled}
-        </p>
+        {checkoutEnabled && valid.length > 0 ? (
+          <Link href={`/${locale}/checkout`} className="btn mt-4 w-full">{t.cart.checkout}</Link>
+        ) : (
+          <>
+            <button type="button" className="btn mt-4 w-full" disabled aria-describedby="checkout-note">
+              {t.cart.checkout}
+            </button>
+            <p id="checkout-note" className="mt-2 text-sm text-muted">
+              {t.cart.checkoutDisabled}
+            </p>
+          </>
+        )}
         <button type="button" className="btn btn-ghost btn-sm mt-4 w-full" onClick={clear}>
           {t.cart.clear}
         </button>

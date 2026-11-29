@@ -1,4 +1,4 @@
-# Bottega Demo — handmade shop (stages 1–2: `start`, `admin`)
+# Bottega Demo — handmade shop (stages 1–3: `start`, `admin`, `checkout`)
 
 Italian/English storefront plus an Italian owner admin, built with Next.js (App Router), TypeScript and Tailwind CSS. Data lives in Postgres (Supabase on Vercel, or a local Postgres for development); photos live in a private Supabase Storage bucket. No payments and no other external services.
 
@@ -46,12 +46,48 @@ Invite-only, password + authenticator-app (TOTP) sign-in at **/admin**. Create a
 
 What you can do: create/edit products (IT required, EN optional), upload and reorder photos (phone or desktop; originals stay private, the site serves a cleaned copy), publish / unpublish / archive / duplicate, delete never-published drafts, adjust stock with an audit trail, download a listing pack (ZIP), review the channel matrix and record destination approvals (recording only: nothing becomes purchasable).
 
+## Checkout (sandbox only)
+
+Guest checkout with server-validated quotes, stock reservation, hosted payment, signed webhooks, durable email outbox, refunds, shipping, guest withdrawal and a fiscal work queue. **It is off unless configured, and live payments are refused unless explicitly approved.**
+
+How it is switched on (`src/lib/payments/config.ts`):
+
+| Situation | Result |
+| --- | --- |
+| Local development, no Stripe key | Built-in **fake** provider (simulated payment page, clearly labelled) |
+| `STRIPE_SECRET_KEY=sk_test_…` + `STRIPE_WEBHOOK_SECRET` + `ORDER_TOKEN_SECRET` | Stripe in **test mode** |
+| `sk_live_…` key | Refused unless `LIVE_CHECKOUT_APPROVED=true` (do not set it before the owner/advisers approve the launch checklist) |
+| Production, nothing configured | Checkout disabled; the cart shows the button as disabled |
+| Production, no Stripe key, `ALLOW_FAKE_PAYMENTS=1` | Fake provider (demo only, never with real customers) |
+
+A country is purchasable only after you set its shipping price **and** approve it in **/admin/destinations**.
+
+Stripe test setup (when you create the Stripe account; nothing here creates one for you):
+
+1. Dashboard in **test mode**: copy the secret key into `STRIPE_SECRET_KEY`. In Settings → Payment methods, keep only **cards** enabled until delayed methods are tested (PayPal via Stripe can be enabled later).
+2. Developers → Webhooks → add endpoint `https://<your-site>/api/webhooks/stripe` with events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded`, `charge.dispute.created`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+3. Generate `ORDER_TOKEN_SECRET` (32+ random characters) and set `SITE_URL` to the https site URL. Redirects always use `SITE_URL`, never request headers.
+4. Optional: set `CRON_SECRET`; `vercel.json` calls `/api/cron/reconcile` daily (Hobby plans allow one run per day). You can also press **Riconcilia** in **/admin/orders**.
+
+Local test of the whole flow without any account:
+
+```powershell
+$env:DATABASE_URL = "postgres://postgres:postgres@localhost:54329/shop"
+npm run db:migrate
+# in /admin/destinations set Italia's shipping price and approve it, then:
+npm run dev        # add a product to the cart -> Procedi al pagamento -> fake payment page
+```
+
+Automated tests (real PostgreSQL, needs `npm run db:local` running): `npm test` with `DATABASE_URL` set as above. They create and drop a throw-away `shop_test` database.
+
+Emails: the outbox stores every message in the database; the **fake adapter never delivers** (shown as "NON recapitata" in the order). A real provider must be plugged into `src/lib/email.ts` before launch.
 ## Checks
 
 ```powershell
 npm run lint
 npx tsc --noEmit
 npm run build
+npm test            # needs DATABASE_URL pointing to a local Postgres
 ```
 
 ## Configuration
@@ -65,6 +101,8 @@ See `.env.example`.
 
 - `migrations/` — SQL schema (applied in order by `npm run db:migrate`).
 - `scripts/` — `migrate`, `seed`, `invite`, `local-db`.
+- `src/lib/payments/` — provider adapters (`stripe`, `fake`) and fail-closed config; `checkout.ts` (quote, reservation, order); `webhook.ts` (verified, deduplicated events); `order-ops.ts` (refund, ship, withdrawal, reconcile); `stock.ts`; `email.ts` (outbox).
+- `tests/` — checkout integration tests.
 - `src/lib/db.ts` — Postgres pool and query helpers; `storage.ts` — Supabase Storage (or local disk in dev); `auth.ts`, `media.ts`, `listing.ts`.
 - `src/data/products.ts` — product queries; `src/data/seed.ts` — labelled demo products.
 - `src/app/[locale]/…` — storefront; `src/app/admin/…` — owner area; `src/app/media/[id]` — photo delivery; `src/app/placeholder/…` — generated placeholder photos.
