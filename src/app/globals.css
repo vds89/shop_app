@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #fefaf1;
+  --surface: #fefdfb;
+  --ink: #3e012f;
+  --muted: #61425a;
+  --line: #e7dfd3;
+  --accent: #00574e;
+  --accent-ink: #fefdfb;
+  --wheat: #fae5b9;
+  --papaya: #fcefd5;
+  --seashell: #fcebe3;
+  --highlight: #b0304a;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-wheat: var(--wheat);
+  --color-papaya: var(--papaya);
+  --color-seashell: var(--seashell);
+  --color-highlight: var(--highlight);
+  --font-serif: var(--font-display), Georgia, serif;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --animate-marquee: marquee 45s linear infinite;
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 6rem;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-variant-numeric: slashed-zero;
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+  .btn {
+    display: inline-flex;
+    min-height: 48px;
+    min-width: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 12px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 0.5rem 1.75rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s, transform 0.15s;
+  }
+  .btn:hover {
+    background: #003f38;
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    background: #ece4d8;
+    border-color: #ece4d8;
+    color: #6b5a66;
+    cursor: not-allowed;
+  }
+  .btn-wheat {
+    background: var(--wheat);
+    border-color: var(--wheat);
+    color: var(--ink);
+  }
+  .btn-wheat:hover {
+    background: #f5d899;
+  }
+  .btn-ghost {
+    background: transparent;
+    border-color: rgba(0, 0, 0, 0.12);
+    color: var(--ink);
+  }
+  .btn-ghost:hover {
+    background: var(--papaya);
+  }
+  .btn-sm {
+    min-height: 44px;
+    padding: 0.5rem 1.25rem;
+    letter-spacing: 0.16em;
+  }
+  .field {
+    min-height: 48px;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid #b9a9b2;
+    background: var(--surface);
+    padding: 0.5rem 0.875rem;
+    color: var(--ink);
+  }
+  .badge {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .tag-demo {
+    display: inline-block;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #fefaf1, #fcebe3);
+    padding: 0.5rem 0.625rem 0.4375rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .hero-gradient {
+    background: linear-gradient(135deg, #fefaf1 0%, #fcebe3 50%, #fefaf1 100%);
+  }
+  .outline-text {
+    color: transparent;
+    -webkit-text-stroke: 2px var(--ink);
+  }
+}
+
+@layer components {
+  .wrap {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1320px;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 640px) {
+    .wrap {
+      padding-inline: 2rem;
+    }
+  }
+  .page {
+    padding-block: 2.5rem 1rem;
+  }
+}
+
+.font-serif,
+.display {
+  font-optical-sizing: none;
+  font-variation-settings: "SOFT" 100;
+}
+.display {
+  font-weight: 600;
+}
