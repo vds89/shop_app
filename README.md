@@ -69,6 +69,29 @@ Stripe test setup (when you create the Stripe account; nothing here creates one 
 3. Generate `ORDER_TOKEN_SECRET` (32+ random characters) and set `SITE_URL` to the https site URL. Redirects always use `SITE_URL`, never request headers.
 4. Optional: set `CRON_SECRET`; `vercel.json` calls `/api/cron/reconcile` daily (Hobby plans allow one run per day). You can also press **Riconcilia** in **/admin/orders**.
 
+### Testing the fake payment flow on Vercel (temporary)
+
+On Vercel the app runs as production, where checkout stays **disabled** unless it is configured (fail-closed). Until you have Stripe test keys you can still try the full flow with the built-in fake payment page:
+
+1. Generate a secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. Vercel → Project → Settings → Environment Variables (Production):
+   - `ORDER_TOKEN_SECRET` = the generated value (32+ characters; signs guest order links and the fake webhook)
+   - `ALLOW_FAKE_PAYMENTS` = `1`
+   - `SITE_URL` = your real `https://…` address (redirects always use it)
+3. **Redeploy** (Deployments → latest → Redeploy): variable changes only apply to new deployments.
+4. In `/admin/destinations` give Italy a shipping price and approve it.
+5. Add a product to the cart → "Procedi al pagamento" → email, country, terms → the fake payment page → "Simula pagamento riuscito" (other scenarios: failed, expired, wrong amount, wrong country).
+
+Caveats while it is on: it is clearly labelled as a simulation and nobody is charged, but anyone visiting the site can place fake orders (they reserve stock and show in your order list, marked "pagamento di prova"). Emails are stored but not delivered. It exercises the same signed-webhook code path Stripe will use, but not Stripe itself.
+
+### Switching from the fake provider to real Stripe (test, then live)
+
+1. In Vercel add `STRIPE_SECRET_KEY` (a **`sk_test_`** key), `STRIPE_WEBHOOK_SECRET` (signing secret of the webhook endpoint `https://<site>/api/webhooks/stripe`, events listed above) and keep `ORDER_TOKEN_SECRET` and `SITE_URL`.
+2. **Delete `ALLOW_FAKE_PAYMENTS`** (Settings → Environment Variables → remove it for every environment). As soon as a Stripe key is present the app uses Stripe anyway, but removing the variable guarantees the fake page cannot come back if the key is ever removed.
+3. **Redeploy.** Confirm `/fake-pay/anything` now returns 404 and the checkout redirects to a Stripe page.
+4. Make a test purchase with card `4242 4242 4242 4242` and check the order shows as paid in `/admin/orders`.
+5. Clean up the test orders if you want: the fake ones are marked "pagamento di prova". There is no delete button on purpose; remove them in Supabase (SQL editor) only while the shop has no real orders: `delete from order_items where order_id in (select id from orders where provider = 'fake'); delete from refunds where order_id in (select id from orders where provider = 'fake'); delete from withdrawals where order_id in (select id from orders where provider = 'fake'); delete from outbox where order_id in (select id from orders where provider = 'fake'); delete from orders where provider = 'fake';` Product stock changes made by fake orders are not reverted by this; correct them in the admin stock section.
+6. **Going live is a separate, deliberate step** and must not happen before the owner and advisers approve the launch checklist (stage `launch`): only then replace the key with `sk_live_…`, create the live webhook, and set `LIVE_CHECKOUT_APPROVED=true`. Without that variable a live key is refused.
 Local test of the whole flow without any account:
 
 ```powershell
