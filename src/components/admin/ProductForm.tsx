@@ -20,7 +20,9 @@ function Field({
   );
 }
 
-export function ProductForm({ initialValues, isNew }: { initialValues: ProductFormValues; isNew: boolean }) {
+export function ProductForm({
+  initialValues, isNew, status,
+}: { initialValues: ProductFormValues; isNew: boolean; status?: string }) {
   const [state, action, pending] = useActionState(saveProductAction, initial);
   const v = { ...initialValues, ...(state.values ?? {}) };
   const e = state.errors ?? {};
@@ -101,8 +103,11 @@ export function ProductForm({ initialValues, isNew }: { initialValues: ProductFo
         </fieldset>
       ))}
 
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <button className="btn" disabled={pending}>{isNew ? "Crea bozza" : "Salva modifiche"}</button>
+        {!isNew && status !== "published" ? (
+          <button className="btn btn-wheat" name="intent" value="publish" disabled={pending}>Salva e pubblica</button>
+        ) : null}
       </div>
     </form>
   );

@@ -220,6 +220,17 @@ export async function saveProductAction(_: FormState, f: FormData): Promise<Form
   } catch {
     return { message: "Salvataggio non riuscito.", values };
   }
+  // "Salva e pubblica": publish right after saving, so unsaved form changes (e.g. "In evidenza") are not lost.
+  if (str(f, "intent") === "publish") {
+    const saved = (await ensureProduct(savedId))!;
+    const problem = await publishProblems(saved);
+    if (problem) {
+      revalidatePath("/", "layout");
+      redirect(`/admin/products/${savedId}?error=${encodeURIComponent("Modifiche salvate, ma non pubblicato. " + problem)}`);
+    }
+    await db.exec("UPDATE products SET status = 'published', ever_published = 1, updated_at = ? WHERE id = ?", [Date.now(), savedId]);
+    await audit(user.id, "product.publish", "product", savedId, saved.sku);
+  }
   revalidatePath("/", "layout");
   redirect(`/admin/products/${savedId}?saved=1`);
 }
@@ -228,6 +239,21 @@ type ProductRow = { id: number; status: string; ever_published: number; price_mi
 const ensureProduct = (id: number) =>
   Number.isInteger(id) ? db.one<ProductRow>("SELECT * FROM products WHERE id = ?", [id]) : Promise.resolve(undefined);
 
+/** Returns a human-readable list of what is missing, or null when the product can be published. */
+async function publishProblems(p: ProductRow): Promise<string | null> {
+  const it = await db.one<{ name: string; description: string }>(
+    "SELECT name, description FROM product_copy WHERE product_id = ? AND locale = 'it'",
+    [p.id],
+  );
+  const media = await db.one<{ n: number }>("SELECT COUNT(*) AS n FROM media WHERE product_id = ?", [p.id]);
+  const problems: string[] = [];
+  if (!it?.name) problems.push("nome italiano");
+  if (!it?.description) problems.push("descrizione italiana");
+  if (p.price_minor <= 0) problems.push("prezzo");
+  if ((media?.n ?? 0) === 0 && !p.ever_published) problems.push("almeno una foto");
+  return problems.length ? "Per pubblicare mancano: " + problems.join(", ") : null;
+}
+
 export async function setStatusAction(f: FormData) {
   const user = await requireAdmin();
   const id = Number(f.get("id"));
@@ -235,17 +261,8 @@ export async function setStatusAction(f: FormData) {
   const p = await ensureProduct(id);
   if (!p || !["publish", "unpublish", "archive", "restore"].includes(to)) redirect("/admin");
   if (to === "publish") {
-    const it = await db.one<{ name: string; description: string }>(
-      "SELECT name, description FROM product_copy WHERE product_id = ? AND locale = 'it'",
-      [id],
-    );
-    const media = await db.one<{ n: number }>("SELECT COUNT(*) AS n FROM media WHERE product_id = ?", [id]);
-    const problems: string[] = [];
-    if (!it?.name) problems.push("nome italiano");
-    if (!it?.description) problems.push("descrizione italiana");
-    if (p.price_minor <= 0) problems.push("prezzo");
-    if ((media?.n ?? 0) === 0 && !p.ever_published) problems.push("almeno una foto");
-    if (problems.length) redirect(`/admin/products/${id}?error=${encodeURIComponent("Per pubblicare mancano: " + problems.join(", "))}`);
+    const problem = await publishProblems(p);
+    if (problem) redirect(`/admin/products/${id}?error=${encodeURIComponent(problem)}`);
   }
   const next = to === "publish" ? "published" : to === "archive" ? "archived" : "draft";
   await db.exec(

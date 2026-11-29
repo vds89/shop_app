@@ -81,7 +81,7 @@ export default async function EditProduct({
       <div className="mt-4"><Notice saved={sp.saved} error={sp.error} /></div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
-        <ProductForm initialValues={initialValues} isNew={false} />
+        <ProductForm initialValues={initialValues} isNew={false} status={p.status} />
 
         <aside className="flex flex-col gap-6">
           <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="prev">
@@ -118,6 +118,7 @@ export default async function EditProduct({
               <form action={duplicateAction}><input type="hidden" name="id" value={p.id} /><button className="btn btn-ghost btn-sm">Duplica</button></form>
             </div>
             <p className="mt-3 text-xs text-muted">Per pubblicare servono nome e descrizione italiani, prezzo e almeno una foto.</p>
+            <p className="mt-2 text-xs font-medium">Questi pulsanti non salvano le modifiche ai campi: usa «Salva modifiche» oppure «Salva e pubblica» (in basso nel modulo).</p>
           </section>
 
           <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="foto">
