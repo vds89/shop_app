@@ -8,10 +8,13 @@ import { formatPrice } from "@/lib/i18n";
 import { listingText } from "@/lib/listing";
 import { AdminShell, Notice } from "@/components/admin/AdminShell";
 import { CopyButton } from "@/components/admin/CopyButton";
+import { PhotoUploader } from "@/components/admin/PhotoUploader";
+import { MAX_PHOTOS } from "@/lib/media";
+import { BUCKET, storageMode } from "@/lib/storage";
 import { ProductForm } from "@/components/admin/ProductForm";
 import {
   adjustStockAction, deleteDraftAction, deleteMediaAction, duplicateAction, moveMediaAction,
-  setStatusAction, uploadMediaAction,
+  setStatusAction,
 } from "../../actions";
 
 const STATUS_LABEL = { draft: "Bozza", published: "Pubblicato", archived: "Archiviato" } as const;
@@ -26,7 +29,7 @@ export default async function EditProduct({
   const user = await requireAdmin();
   const { id: idRaw } = await params;
   const sp = await searchParams;
-  const p = Number.isInteger(Number(idRaw)) ? adminProduct(Number(idRaw)) : null;
+  const p = Number.isInteger(Number(idRaw)) ? await adminProduct(Number(idRaw)) : null;
   if (!p) notFound();
 
   const it = p.copy.it;
@@ -56,14 +59,15 @@ export default async function EditProduct({
     initialValues[`${l}_warnings`] = c?.warnings ?? "";
   }
   // The stored availability (not the derived one) must be what gets edited.
-  const rawAvail = db().prepare("SELECT availability FROM products WHERE id = ?").get(p.id) as { availability: string };
-  initialValues.availability = rawAvail.availability;
+  const meta = (await db.one<{ availability: string; ever_published: number }>("SELECT availability, ever_published FROM products WHERE id = ?", [p.id]))!;
+  initialValues.availability = meta.availability;
 
-  const audits = db()
-    .prepare("SELECT delta, new_on_hand, reason, at FROM stock_audit WHERE product_id = ? ORDER BY id DESC LIMIT 8")
-    .all(p.id) as { delta: number; new_on_hand: number; reason: string; at: number }[];
-  const refs = db().prepare("SELECT COUNT(*) AS n FROM order_items WHERE product_id = ?").get(p.id) as { n: number };
-  const canDelete = p.status === "draft" && refs.n === 0 && !(db().prepare("SELECT ever_published FROM products WHERE id = ?").get(p.id) as { ever_published: number }).ever_published;
+  const audits = await db.q<{ delta: number; new_on_hand: number; reason: string; at: number }>(
+    "SELECT delta, new_on_hand, reason, at FROM stock_audit WHERE product_id = ? ORDER BY id DESC LIMIT 8",
+    [p.id],
+  );
+  const refs = (await db.one<{ n: number }>("SELECT COUNT(*) AS n FROM order_items WHERE product_id = ?", [p.id]))!;
+  const canDelete = p.status === "draft" && refs.n === 0 && !meta.ever_published;
   const free = p.stockOnHand - p.stockReserved;
   const itText = listingText(p, "it");
 
@@ -131,13 +135,7 @@ export default async function EditProduct({
                 </li>
               ))}
             </ul>
-            <form action={uploadMediaAction} className="mt-4 flex flex-col gap-3">
-              <input type="hidden" name="id" value={p.id} />
-              <label htmlFor="photos" className="text-sm font-medium">Aggiungi foto (JPEG, PNG, WebP; max 8 MB; anche dalla fotocamera del telefono)</label>
-              <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="field py-2" />
-              <button className="btn btn-sm">Carica</button>
-              <p className="text-xs text-muted">Le foto vengono ricodificate e i metadati (es. posizione GPS) rimossi. La prima foto è quella principale.</p>
-            </form>
+            <PhotoUploader productId={p.id} direct={storageMode() === "supabase"} bucket={BUCKET} slotsLeft={Math.max(0, MAX_PHOTOS - p.mediaIds.length)} />
           </section>
 
           <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="scorta">

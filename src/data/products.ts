@@ -55,17 +55,19 @@ function altFor(locale: Locale, name: string, i: number, total: number, real: bo
   return locale === "it" ? `Foto segnaposto: ${name}${n}` : `Placeholder photo: ${name}${n}`;
 }
 
-function map(rows: Row[]): Product[] {
-  const d = db();
+async function map(rows: Row[]): Promise<Product[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => Number(r.id));
+  const [media, copies] = await Promise.all([
+    db.q<{ id: string; product_id: number }>("SELECT id, product_id FROM media WHERE product_id = ANY(?::bigint[]) ORDER BY position", [ids]),
+    db.q<Row>("SELECT * FROM product_copy WHERE product_id = ANY(?::bigint[])", [ids]),
+  ]);
   return rows.map((r) => {
     const id = Number(r.id);
-    const mediaIds = (
-      d.prepare("SELECT id FROM media WHERE product_id = ? ORDER BY position").all(id) as { id: string }[]
-    ).map((m) => m.id);
+    const mediaIds = media.filter((m) => m.product_id === id).map((m) => m.id);
     const images = imageUrls(r, mediaIds);
     const copy: Product["copy"] = {};
-    const copies = d.prepare("SELECT * FROM product_copy WHERE product_id = ?").all(id) as Row[];
-    for (const c of copies) {
+    for (const c of copies.filter((x) => Number(x.product_id) === id)) {
       const locale = c.locale as Locale;
       const name = String(c.name);
       if (!name.trim()) continue;
@@ -110,45 +112,39 @@ function map(rows: Row[]): Product[] {
 }
 
 /** Only published products ever reach the public storefront. */
-export function publishedProducts(): Product[] {
-  const rows = db()
-    .prepare("SELECT * FROM products WHERE status = 'published' ORDER BY id")
-    .all() as Row[];
-  return map(rows);
+export async function publishedProducts(): Promise<Product[]> {
+  return map(await db.q<Row>("SELECT * FROM products WHERE status = 'published' ORDER BY id"));
 }
 
-export function productsFor(locale: Locale): Product[] {
-  return publishedProducts().filter((p) => p.copy[locale]);
+export async function productsFor(locale: Locale): Promise<Product[]> {
+  return (await publishedProducts()).filter((p) => p.copy[locale]);
 }
 
-export function getProduct(slug: string, locale: Locale) {
-  const row = db()
-    .prepare("SELECT * FROM products WHERE slug = ? AND status = 'published'")
-    .get(slug) as Row | undefined;
+export async function getProduct(slug: string, locale: Locale) {
+  const row = await db.one<Row>("SELECT * FROM products WHERE slug = ? AND status = 'published'", [slug]);
   if (!row) return null;
-  const [p] = map([row]);
+  const [p] = await map([row]);
   const c = p.copy[locale];
   return c ? { product: p, copy: c } : null;
 }
 
-export function slugsByLocale(): Record<Locale, string[]> {
-  const all = publishedProducts();
+export async function slugsByLocale(): Promise<Record<Locale, string[]>> {
+  const all = await publishedProducts();
   return {
     it: all.filter((p) => p.copy.it).map((p) => p.slug),
     en: all.filter((p) => p.copy.en).map((p) => p.slug),
   };
 }
-
 export function normalize(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 /* Admin-only readers (callers must have passed requireAdmin). */
-export function adminProducts(): Product[] {
-  return map(db().prepare("SELECT * FROM products ORDER BY updated_at DESC").all() as Row[]);
+export async function adminProducts(): Promise<Product[]> {
+  return map(await db.q<Row>("SELECT * FROM products ORDER BY updated_at DESC"));
 }
 
-export function adminProduct(id: number): Product | null {
-  const row = db().prepare("SELECT * FROM products WHERE id = ?").get(id) as Row | undefined;
-  return row ? map([row])[0] : null;
+export async function adminProduct(id: number): Promise<Product | null> {
+  const row = await db.one<Row>("SELECT * FROM products WHERE id = ?", [id]);
+  return row ? (await map([row]))[0] : null;
 }

@@ -7,7 +7,7 @@ export const metadata = { referrer: "no-referrer" } as const;
 
 export default async function Invite({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const user = userByInvite(token);
+  const user = await userByInvite(token);
   if (!user) {
     return (
       <main className="mx-auto max-w-md px-4 py-16">
@@ -19,7 +19,9 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   let secret = user.totp_secret;
   if (!secret) {
     secret = newTotpSecret();
-    db().prepare("UPDATE users SET totp_secret = ? WHERE id = ?").run(secret, user.id);
+    await db.exec("UPDATE users SET totp_secret = ? WHERE id = ? AND totp_secret IS NULL", [secret, user.id]);
+    const stored = await db.one<{ totp_secret: string }>("SELECT totp_secret FROM users WHERE id = ?", [user.id]);
+    secret = stored!.totp_secret;
   }
   const uri = otpauthUri(user.email, secret);
   const svg = await QRCode.toString(uri, { type: "svg", margin: 1, width: 192 });

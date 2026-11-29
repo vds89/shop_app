@@ -3,7 +3,7 @@ import { NavMenu } from "./NavMenu";
 import { slugsByLocale } from "@/data/products";
 import { dictionaries, type Locale } from "@/lib/i18n";
 
-export function Header({ locale }: { locale: Locale }) {
+export async function Header({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
@@ -22,7 +22,7 @@ export function Header({ locale }: { locale: Locale }) {
           </svg>
           <span className="font-serif text-xl font-semibold tracking-tight">{t.shopName}</span>
         </Link>
-        <NavMenu locale={locale} slugs={slugsByLocale()} />
+        <NavMenu locale={locale} slugs={await slugsByLocale()} />
       </div>
     </header>
   );

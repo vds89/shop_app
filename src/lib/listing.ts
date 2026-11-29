@@ -1,8 +1,8 @@
 import "server-only";
-import fs from "node:fs";
 import { zipSync, strToU8 } from "fflate";
 import { adminProduct, type Product } from "@/data/products";
-import { mediaPath } from "@/lib/media";
+import { derivativeKey } from "@/lib/media";
+import { getObject } from "@/lib/storage";
 import { siteUrl } from "@/lib/seo";
 import { locales, type Locale } from "@/lib/i18n";
 
@@ -58,11 +58,11 @@ const CHECKLIST = `CHANNEL CHECKLIST (generic) — manual copy/paste only; nothi
 
 export type PackResult = { ok: true; data: Uint8Array; filename: string } | { ok: false; error: string };
 
-export function buildListingPack(ids: number[]): PackResult {
+export async function buildListingPack(ids: number[]): Promise<PackResult> {
   const unique = [...new Set(ids)].filter((n) => Number.isInteger(n) && n > 0);
   if (unique.length === 0) return { ok: false, error: "Nessun prodotto selezionato." };
   if (unique.length > MAX_PACK_PRODUCTS) return { ok: false, error: `Massimo ${MAX_PACK_PRODUCTS} prodotti per pacchetto.` };
-  const products = unique.map((id) => adminProduct(id)).filter((p): p is Product => !!p);
+  const products = (await Promise.all(unique.map((id) => adminProduct(id)))).filter((p): p is Product => !!p);
   if (products.length === 0) return { ok: false, error: "Prodotti non trovati." };
 
   const multi = products.length > 1;
@@ -79,15 +79,15 @@ export function buildListingPack(ids: number[]): PackResult {
     const prefix = multi ? `${dir}/` : "";
     const fileMap: string[] = [];
 
-    p.mediaIds.forEach((mid, i) => {
-      const fp = mediaPath(mid);
-      if (!fp || !fs.existsSync(fp)) return;
-      const buf = fs.readFileSync(fp);
+    for (const [i, mid] of p.mediaIds.entries()) {
+      const buf = await getObject(derivativeKey(mid));
+      if (!buf) continue;
       total += buf.length;
+      if (total > MAX_PACK_BYTES) return { ok: false, error: "Il pacchetto supera 40 MB: seleziona meno prodotti." };
       const name = `photos/${String(i + 1).padStart(2, "0")}${i === 0 ? "-main" : ""}.jpg`;
       files[`${prefix}${name}`] = new Uint8Array(buf);
       fileMap.push(`${prefix}${name}`);
-    });
+    }
 
     for (const locale of locales) {
       const text = listingText(p, locale);

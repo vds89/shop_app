@@ -28,7 +28,7 @@ export default async function AdminHome({
   const sp = await searchParams;
   const q = normalize((sp.q ?? "").slice(0, 80));
   const status = ["draft", "published", "archived"].includes(sp.status ?? "") ? sp.status : "";
-  const list = adminProducts().filter((p) => {
+  const list = (await adminProducts()).filter((p) => {
     if (status && p.status !== status) return false;
     if (!q) return true;
     const hay = normalize([p.sku, p.slug, p.copy.it?.name ?? "", p.copy.en?.name ?? ""].join(" "));

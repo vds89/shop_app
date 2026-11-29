@@ -6,7 +6,7 @@ import { toggleDestinationAction } from "../actions";
 export default async function Destinations({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const user = await requireAdmin();
   const sp = await searchParams;
-  const rows = db().prepare("SELECT country, name, approved, note FROM destinations ORDER BY name").all() as { country: string; name: string; approved: number; note: string }[];
+  const rows = await db.q<{ country: string; name: string; approved: number; note: string }>("SELECT country, name, approved, note FROM destinations ORDER BY name");
   return (
     <AdminShell user={user}>
       <h1 className="display text-4xl">Destinazioni approvate</h1>

@@ -5,7 +5,7 @@ import { siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = ["", "/shop", "/story", "/faq", "/contact"];
   const entries: MetadataRoute.Sitemap = [];
   const add = (path: string, available: readonly string[]) => {
@@ -19,7 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   };
   for (const p of pages) add(p, locales);
-  for (const p of publishedProducts()) {
+  for (const p of await publishedProducts()) {
     add(`/product/${p.slug}`, locales.filter((l) => p.copy[l]));
   }
   return entries;

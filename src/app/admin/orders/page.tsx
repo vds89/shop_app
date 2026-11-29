@@ -4,7 +4,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 
 export default async function Orders() {
   const user = await requireAdmin();
-  const orders = db().prepare("SELECT id, created_at, status FROM orders ORDER BY id DESC LIMIT 50").all() as { id: number; created_at: number; status: string }[];
+  const orders = await db.q<{ id: number; created_at: number; status: string }>("SELECT id, created_at, status FROM orders ORDER BY id DESC LIMIT 50");
   return (
     <AdminShell user={user}>
       <h1 className="display text-4xl">Ordini e spedizioni</h1>

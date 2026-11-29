@@ -48,7 +48,7 @@ export default async function Shop({
   const sort = first(sp.sort) === "recent" ? "recent" : "az";
   const nq = normalize(q);
 
-  const list = productsFor(locale).filter((p) => {
+  const list = (await productsFor(locale)).filter((p) => {
     const c = p.copy[locale]!;
     if (category && p.category !== category) return false;
     if (availability && p.availability !== availability) return false;

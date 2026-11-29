@@ -16,7 +16,7 @@ export default async function Cart({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = dictionaries[locale];
-  const catalogue = productsFor(locale).map((p) => ({
+  const catalogue = (await productsFor(locale)).map((p) => ({
     slug: p.slug,
     name: p.copy[locale]!.name,
     alt: p.copy[locale]!.alts[0],

@@ -16,7 +16,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  const found = getProduct(slug, locale);
+  const found = await getProduct(slug, locale);
   if (!found) return {};
   const { product, copy } = found;
   return pageMeta({
@@ -41,7 +41,7 @@ export default async function ProductPage({
 }) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
-  const found = getProduct(slug, locale);
+  const found = await getProduct(slug, locale);
   if (!found) notFound();
   const { product, copy } = found;
   const t = dictionaries[locale];
@@ -53,7 +53,7 @@ export default async function ProductPage({
     : mto
       ? p.dispatchMto(product.leadTimeDays)
       : p.dispatchStock(product.leadTimeDays);
-  const related = productsFor(locale)
+  const related = (await productsFor(locale))
     .filter((x) => x.slug !== slug && x.category === product.category)
     .slice(0, 4);
 

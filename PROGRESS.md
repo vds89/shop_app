@@ -9,33 +9,28 @@ Stage 1 `start` (storefront) and stage 2 `admin` (owner operations) are implemen
 - SEO: server-rendered content, canonical, hreflang, OG image, sitemap, robots, Product/Offer JSON-LD (no reviews). Cart and filtered shop URLs are `noindex`. `ALLOW_INDEXING=false` by default.
 - Visual design restyled after goodgarms.com/shop (palette, uppercase tracked buttons, marquee hero, 3:4 cards with hover photo swap, filter/sort bar). Fonts: Fraunces + Inter. No assets or copy copied from the reference.
 
-## Stage 2 — admin (done, local)
-**Architecture decision:** the brief's default is managed Postgres + managed auth + object storage (e.g. Supabase). Since no external accounts may be created yet, this stage runs on a local SQLite file (Node built-in `node:sqlite`) with local disk uploads. Data access is isolated in `src/lib/db.ts`, `src/data/products.ts`, `src/lib/media.ts` and `src/lib/auth.ts` so these can be swapped for Postgres/Supabase/S3 later. SQLite on local disk is **not** suitable for serverless hosting.
+## Stage 2 — admin (done)
+- **Data layer:** Postgres (Supabase on Vercel; local embedded Postgres for development) via `pg`, SQL migrations in `migrations/`, applied by `npm run db:migrate` (and automatically by `vercel-build`). Row Level Security is enabled on every table with no policies, and `anon`/`authenticated` privileges are revoked, so the public Supabase REST API cannot touch the data; the app connects as the owner role.
+- **Photos:** private Supabase Storage bucket `product-media`. Browser uploads go straight to the bucket with single-use signed URLs (avoids Vercel's ~4.5 MB request limit), then the server verifies the image, keeps the untouched original under `originals/`, and publishes only a resized, metadata-free JPEG under `derivatives/`. Photos are served through `/media/[id]` (derivative only; unpublished photos need an admin session). Local development falls back to disk storage.
+- **Auth:** invite-only (`npm run admin:invite`), scrypt passwords (12+ chars), TOTP MFA with atomic replay protection, DB sessions (opaque token, SHA-256 stored, `HttpOnly`, `SameSite=Strict`, `Secure` in production), login/MFA/invite throttling.
+- **Access control:** every admin page and server action calls `requireAdmin()`; route handlers (`/admin/export`, non-public `/media/[id]`) answer 404 to anonymous requests.
+- **Products:** create (draft), edit with inline validation, IT required / EN optional, integer-cent prices, publish rules, unpublish, archive/restore, duplicate, delete only never-published drafts with no orders (typed SKU confirmation).
+- **Stock:** on-hand / reserved / free, low-stock cue, adjustments with reason + audit trail (row-locked transaction; cannot go below reserved; DB CHECK constraints too).
+- **Listing pack:** `/admin/export?ids=…` (admin only, ≤20 products, ≤40 MB, `private, no-store`, audit-logged): `manifest.json`, `products.csv` (quoted, formula-injection safe), `description-it/en.txt`, `photos/…` (derivatives), `channel-checklist.txt`. No customer data; publishes nothing.
+- **Channels & destinations:** channel matrix page; destination approvals are records only (typed `APPROVO`), nothing becomes purchasable.
+- **Orders:** empty-state page; `orders`/`order_items` tables exist so referenced products cannot be deleted.
 
-- **Auth:** invite-only (CLI `npm run admin:invite`), scrypt password hashes (12+ chars), TOTP MFA (RFC 6238; implementation checked against the RFC test vector), TOTP replay protection, DB-backed opaque sessions (SHA-256 stored, `HttpOnly`, `SameSite=Strict`, `Secure` in production), 8 h session, login/MFA/invite rate limiting (5 failures / 15 min).
-- **Access control:** every admin page and server action calls `requireAdmin()` server-side; route handlers (`/admin/export`, `/media/[id]` for non-public photos) use `adminOrNull()` and answer 404 to anonymous requests. Server Actions also get Next's built-in Origin check. Unpublished/archived products and their photos are never served publicly.
-- **Products:** create (draft), edit with inline validation, IT required / EN optional, price stored as integer cents (EUR), publish (needs IT name + description, price, ≥1 photo unless previously published), unpublish, archive/restore, duplicate, delete only never-published drafts with no order references and typed SKU confirmation.
-- **Photos:** upload from phone/desktop, ≤8 MB, ≤10 per product, format verified by decoding (not by client MIME), pixel limit, auto-rotate, metadata stripped, re-encoded to JPEG (max 1600×2000), reorder/delete. Only the derivative is stored; **originals are not kept** (see open items).
-- **Stock:** on-hand / reserved / free, low-stock cue and threshold, adjustments with required reason and audit trail (cannot go below reserved).
-- **Listing pack:** `/admin/export?ids=…` (admin only, ≤20 products, ≤40 MB, `private, no-store`, audit-logged). ZIP: `manifest.json`, `products.csv` (UTF-8 with BOM, all cells quoted, formula-injection neutralised, standard columns), `description-it.txt`, `description-en.txt` when available, `photos/01-main.jpg…`, `channel-checklist.txt`; per-SKU folders for multi-item packs. Never fetches external URLs, contains no order/customer data, publishes nothing. Copy buttons for title/description and a price preview are on the product page.
-- **Channels & policy:** channel matrix page (qualitative; fees marked to verify), per-product "active channel" field for one-off stock, destination approval records (default none approved; typing `APPROVO` required; recording only, does not enable purchases).
-- **Orders:** empty-state page; `orders`/`order_items` tables exist so referenced products can never be deleted. Order-line snapshots, shipments and margin tracking belong to `checkout`.
-- Storefront now reads published products from the DB (pages are dynamic).
+## Verified
+- `npx tsc --noEmit`, `npm run lint`, `npm run build`: pass.
+- Against a real local PostgreSQL (UTF-8): migrations applied and are idempotent; seed ok; storefront pages 200; admin flow in browser: invite → activation with TOTP → login → MFA → create product with `Ø € « »` text → publish blocked without photo → invalid image rejected → valid photo accepted → publish → public page with correct JSON-LD price → `/media` served with public cache headers → ZIP export → stock change (negative rejected) → duplicate → delete draft → unpublish → public 404. RLS confirmed enabled on all 11 tables.
 
-## Verified (this session)
-- `npx tsc --noEmit`, `npm run lint`, `npm run build`: pass (build prints a Turbopack warning about dynamic filesystem access in `src/lib/db.ts` for the `DATA_DIR` path; harmless).
-- Manual end-to-end against the production server: invite → activation with TOTP → login with wrong password rejected → MFA → create product (inline validation errors shown) → publish blocked without photo → non-image upload rejected → real JPEG accepted, stored without EXIF → publish → public page 200 with correct JSON-LD price → ZIP download (correct file list, `application/zip`, `private, no-store`) → stock adjustment (negative rejected, positive recorded) → duplicate → delete-draft (wrong SKU rejected, correct SKU deleted) → unpublish → public 404 → destination approval requires `APPROVO`.
-- Anonymous requests: `/admin*` redirect to login, `/admin/export` 404, unknown media 404.
-
-## Not verified / known gaps
-- No automated tests yet (unit/e2e/axe). Not run: concurrent-edit conflicts, multi-admin, session expiry, CSRF beyond Next's Origin check, rate-limit lockout path, mobile layout of the admin at 320 px, screen-reader pass of admin, malicious-ZIP/CSV opening in real spreadsheet software.
-- The CSV injection guard and ZIP structure for multi-product packs were implemented but only the single-product path was exercised.
-- Login throttling keys include `x-forwarded-for`, which is spoofable unless a trusted proxy sets it.
-- Originals are not retained (brief asks for private originals + derivatives); needs a private bucket in the managed-storage step.
-- No MFA recovery codes or invite email; a lost authenticator requires an operator to re-invite (delete the user row).
-- Product-specific safety/traceability fields and variants/SKU children from the brief's data model are not modelled yet.
-- Etsy/other channel-specific templates are not built (only the generic pack); no channel is claimed compatible.
-
+## Not verified (needs your Supabase project)
+- **Nothing was run against your real Supabase database or Storage bucket**: I had no credentials. Untested there: SSL/pooler connection (`POSTGRES_URL` on port 6543), the migration run during Vercel build (it falls back to the pooled URL if the direct host is unreachable), signed direct uploads from the browser, and storage reads/writes. First deploy is the real test; send me the Vercel build/runtime logs if anything fails.
+- No automated tests; no 320 px / screen-reader pass of the admin; only the single-product ZIP path was exercised; session expiry, concurrent edits and rate-limit lockout untested.
+- Login throttling keys include `x-forwarded-for`.
+- Preview deployments share the same database as production unless you create a separate Supabase project/branch for Preview. Do that before real data.
+- No MFA recovery codes; lost authenticator = new invite (delete the user row).
+- Product safety/traceability fields and variants are not modelled yet.
 ## Open items for the owner (`PENDING_OWNER` / `PENDING_ADVISER`)
 - Shop name, real categories, photos, prices, weights, materials, stock.
 - Legal/privacy/terms/returns text, VAT regime, shipping rules, product-safety information (advisers).

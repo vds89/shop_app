@@ -20,7 +20,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = dictionaries[locale];
-  const list = productsFor(locale);
+  const list = await productsFor(locale);
   const featured = list.filter((p) => p.featured).slice(0, 4);
   const hero = featured[0] ?? list[0];
   const cats = (Object.keys(t.categories) as (keyof typeof t.categories)[]).filter((c) =>

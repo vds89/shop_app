@@ -44,3 +44,5 @@ next-env.d.ts
 
 # local data (database, uploads)
 /data/
+
+/.local-pg/

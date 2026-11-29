@@ -84,58 +84,49 @@ export function otpauthUri(email: string, secret: string): string {
 }
 
 /* ---------- rate limiting ---------- */
-export function tooManyFailures(key: string): boolean {
+export async function tooManyFailures(key: string): Promise<boolean> {
   const since = Date.now() - FAIL_WINDOW_MS;
-  const r = db()
-    .prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE key = ? AND at > ?")
-    .get(key, since) as { n: number };
-  return r.n >= MAX_FAILS;
+  const r = await db.one<{ n: number }>("SELECT COUNT(*) AS n FROM login_attempts WHERE key = ? AND at > ?", [key, since]);
+  return (r?.n ?? 0) >= MAX_FAILS;
 }
 
-export function recordFailure(key: string) {
-  db().prepare("INSERT INTO login_attempts (key, at) VALUES (?, ?)").run(key, Date.now());
+export async function recordFailure(key: string) {
+  await db.exec("INSERT INTO login_attempts (key, at) VALUES (?, ?)", [key, Date.now()]);
+  await db.exec("DELETE FROM login_attempts WHERE at < ?", [Date.now() - 24 * 3600 * 1000]);
 }
 
-export function clearFailures(key: string) {
-  db().prepare("DELETE FROM login_attempts WHERE key = ?").run(key);
+export async function clearFailures(key: string) {
+  await db.exec("DELETE FROM login_attempts WHERE key = ?", [key]);
 }
-
 /* ---------- invites ---------- */
-export function createInvite(email: string): string {
+export async function createInvite(email: string): Promise<string> {
   const token = crypto.randomBytes(32).toString("base64url");
   const now = Date.now();
-  const d = db();
-  const existing = d.prepare("SELECT id, pass_hash FROM users WHERE email = ?").get(email) as
-    | { id: number; pass_hash: string | null }
-    | undefined;
+  const existing = await db.one<{ id: number; pass_hash: string | null }>("SELECT id, pass_hash FROM users WHERE email = ?", [email]);
   if (existing?.pass_hash) throw new Error("Questo utente ha già completato l'invito.");
   if (existing) {
-    d.prepare("UPDATE users SET invite_hash = ?, invite_expires = ? WHERE id = ?").run(sha256(token), now + INVITE_MS, existing.id);
+    await db.exec("UPDATE users SET invite_hash = ?, invite_expires = ? WHERE id = ?", [sha256(token), now + INVITE_MS, existing.id]);
   } else {
-    d.prepare("INSERT INTO users (email, invite_hash, invite_expires, created_at) VALUES (?,?,?,?)").run(
-      email, sha256(token), now + INVITE_MS, now,
-    );
+    await db.exec("INSERT INTO users (email, invite_hash, invite_expires, created_at) VALUES (?,?,?,?)", [email, sha256(token), now + INVITE_MS, now]);
   }
-  audit(null, "invite.create", "user", email);
+  await audit(null, "invite.create", "user", email);
   return token;
 }
 
-export function userByInvite(token: string) {
-  return db()
-    .prepare("SELECT * FROM users WHERE invite_hash = ? AND invite_expires > ? AND pass_hash IS NULL")
-    .get(sha256(token), Date.now()) as
-    | { id: number; email: string; totp_secret: string | null; totp_last_step: number }
-    | undefined;
+export async function userByInvite(token: string) {
+  return db.one<{ id: number; email: string; totp_secret: string | null; totp_last_step: number }>(
+    "SELECT * FROM users WHERE invite_hash = ? AND invite_expires > ? AND pass_hash IS NULL",
+    [sha256(token), Date.now()],
+  );
 }
-
 /* ---------- sessions ---------- */
 export async function startSession(userId: number, mfaOk: boolean) {
   const id = crypto.randomBytes(32).toString("base64url");
   const now = Date.now();
-  db()
-    .prepare("INSERT INTO sessions (id_hash, user_id, mfa_ok, expires, created_at) VALUES (?,?,?,?,?)")
-    .run(sha256(id), userId, mfaOk ? 1 : 0, now + (mfaOk ? SESSION_MS : PARTIAL_MS), now);
-  const jar = await cookies();
+  await db.exec("INSERT INTO sessions (id_hash, user_id, mfa_ok, expires, created_at) VALUES (?,?,?,?,?)", [
+    sha256(id), userId, mfaOk ? 1 : 0, now + (mfaOk ? SESSION_MS : PARTIAL_MS), now,
+  ]);
+  await db.exec("DELETE FROM sessions WHERE expires < ?", [now]);  const jar = await cookies();
   jar.set(COOKIE, id, {
     httpOnly: true,
     sameSite: "strict",
@@ -148,7 +139,7 @@ export async function startSession(userId: number, mfaOk: boolean) {
 export async function endSession() {
   const jar = await cookies();
   const id = jar.get(COOKIE)?.value;
-  if (id) db().prepare("DELETE FROM sessions WHERE id_hash = ?").run(sha256(id));
+  if (id) await db.exec("DELETE FROM sessions WHERE id_hash = ?", [sha256(id)]);
   jar.delete(COOKIE);
 }
 
@@ -157,13 +148,11 @@ type SessionRow = { user_id: number; mfa_ok: number; email: string; name: string
 async function currentSession(): Promise<SessionRow | null> {
   const id = (await cookies()).get(COOKIE)?.value;
   if (!id) return null;
-  const row = db()
-    .prepare(
-      `SELECT s.user_id, s.mfa_ok, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.id_hash = ? AND s.expires > ?`,
-    )
-    .get(sha256(id), Date.now()) as SessionRow | undefined;
-  return row ?? null;
+  const row = await db.one<SessionRow>(
+    `SELECT s.user_id, s.mfa_ok, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.id_hash = ? AND s.expires > ?`,
+    [sha256(id), Date.now()],
+  );  return row ?? null;
 }
 
 /** Password-verified but MFA still pending. */
@@ -175,7 +164,7 @@ export async function pendingMfaUser(): Promise<AdminUser | null> {
 export async function upgradeSessionToMfa(userId: number) {
   const jar = await cookies();
   const id = jar.get(COOKIE)?.value;
-  if (id) db().prepare("DELETE FROM sessions WHERE id_hash = ?").run(sha256(id));
+  if (id) await db.exec("DELETE FROM sessions WHERE id_hash = ?", [sha256(id)]);
   await startSession(userId, true);
 }
 

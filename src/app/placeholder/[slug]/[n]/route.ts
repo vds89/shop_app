@@ -17,9 +17,10 @@ export async function GET(
   ctx: { params: Promise<{ slug: string; n: string }> },
 ) {
   const { slug, n } = await ctx.params;
-  const product = db()
-    .prepare("SELECT tone, placeholder_count FROM products WHERE slug = ?")
-    .get(slug) as { tone: string; placeholder_count: number } | undefined;
+  const product = await db.one<{ tone: string; placeholder_count: number }>(
+    "SELECT tone, placeholder_count FROM products WHERE slug = ?",
+    [slug],
+  );
   const idx = Number(n) - 1;
   if (!product || !Number.isInteger(idx) || idx < 0 || idx >= product.placeholder_count || idx > 3) {
     return new Response("Not found", { status: 404 });
