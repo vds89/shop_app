@@ -136,7 +136,8 @@ const it = {
       "Il pagamento non è attivo in questo momento.",
     clear: "Svuota carrello",
     unavailable: "Non più disponibile",
-    cartCount: (n: number) => `Carrello, ${n} articoli`,
+    cartCount: (n: number): string => `Carrello ${n} ${n === 1 ? "articolo" : "articoli"}`,
+    cartUnit: (n: number): string => (n === 1 ? "articolo" : "articoli"),
     storage: "Il carrello è salvato solo in questo browser.",
   },
   story: {
@@ -390,7 +391,8 @@ const en: Dict = {
       "Payment is not active at the moment.",
     clear: "Empty cart",
     unavailable: "No longer available",
-    cartCount: (n: number) => `Cart, ${n} items`,
+    cartCount: (n: number): string => `Cart ${n} ${n === 1 ? "item" : "items"}`,
+    cartUnit: (n: number): string => (n === 1 ? "item" : "items"),
     storage: "The cart is stored only in this browser.",
   },
   story: {

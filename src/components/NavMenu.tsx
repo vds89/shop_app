@@ -74,7 +74,6 @@ export function NavMenu({
         <details key={`m-${pathname}`} className="group">
           <summary
             className="btn btn-wheat btn-sm cursor-pointer list-none px-4 [&::-webkit-details-marker]:hidden"
-            aria-label={t.nav.menu}
           >
             <span className="group-open:hidden">{t.nav.menu}</span>
             <span className="hidden group-open:inline">{t.nav.closeMenu}</span>

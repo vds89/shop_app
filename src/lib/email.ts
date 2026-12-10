@@ -77,10 +77,35 @@ export async function enqueueEmail(d: Db, orderId: number, kind: EmailKind, extr
   );
 }
 
-type Sender = (m: { to: string; subject: string; body: string }) => Promise<void>;
+type Message = { to: string; subject: string; body: string; idempotencyKey: string };
+type Sender = (m: Message) => Promise<void>;
 
-/** Real providers plug in here (e.g. Resend). Until configured, the fake adapter stores but never delivers. */
-function sender(): { name: "fake" | "real"; send: Sender } {
+/** Resend (https://resend.com/docs/api-reference/emails/send-email). Plain text only; no tracking or marketing content. */
+export function resendSender(env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Sender {
+  return async (m) => {
+    const from = env.EMAIL_FROM;
+    if (!from) throw new Error("EMAIL_FROM is not set (e.g. \"Bottega <ordini@your-verified-domain>\")");
+    const res = await fetchImpl("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+        // Same outbox row => same key, so a retry after a timeout cannot send the email twice.
+        "Idempotency-Key": m.idempotencyKey,
+      },
+      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.body, ...(env.EMAIL_REPLY_TO ? { reply_to: env.EMAIL_REPLY_TO } : {}) }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")).slice(0, 200);
+      throw new Error(`Resend ${res.status}: ${detail}`);
+    }
+  };
+}
+
+/** Without RESEND_API_KEY the fake adapter only stores messages and never delivers them. */
+export function sender(env: NodeJS.ProcessEnv = process.env): { name: "fake" | "real"; send: Sender } {
+  if (env.RESEND_API_KEY) return { name: "real", send: resendSender(env) };
   return { name: "fake", send: async () => {} };
 }
 
@@ -96,7 +121,7 @@ export async function flushOutbox(limit = 20): Promise<{ sent: number; failed: n
     const claimed = await db.exec("UPDATE outbox SET attempts = attempts + 1 WHERE id = ? AND status = 'pending' AND attempts = ?", [r.id, r.attempts]);
     if (claimed === 0) continue;
     try {
-      await s.send({ to: r.to_email, subject: r.subject, body: r.body });
+      await s.send({ to: r.to_email, subject: r.subject, body: r.body, idempotencyKey: `outbox-${r.id}` });
       await db.exec("UPDATE outbox SET status = ?, sent_at = ?, last_error = ? WHERE id = ?", [
         s.name === "fake" ? "fake" : "sent", Date.now(), s.name === "fake" ? "fake adapter: stored, NOT delivered" : "", r.id,
       ]);

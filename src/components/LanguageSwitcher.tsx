@@ -30,7 +30,7 @@ export function LanguageSwitcher({
               href={target(l)}
               hrefLang={l}
               lang={l}
-              aria-label={l === "it" ? "Italiano" : "English"}
+              aria-label={l === "it" ? "it, Italiano" : "en, English"}
               aria-current={l === locale ? "true" : undefined}
               className={`inline-flex min-h-12 min-w-10 items-center justify-center rounded-lg px-2 text-sm font-bold uppercase tracking-[0.14em] no-underline ${
                 l === locale ? "bg-papaya text-ink" : "text-muted hover:text-ink"

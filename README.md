@@ -103,7 +103,13 @@ npm run dev        # add a product to the cart -> Procedi al pagamento -> fake p
 
 Automated tests (real PostgreSQL, needs `npm run db:local` running): `npm test` with `DATABASE_URL` set as above. They create and drop a throw-away `shop_test` database.
 
-Emails: the outbox stores every message in the database; the **fake adapter never delivers** (shown as "NON recapitata" in the order). A real provider must be plugged into `src/lib/email.ts` before launch.
+Emails: every message is stored in the database outbox first and sent after the transaction commits. Without `RESEND_API_KEY` the **fake adapter** only stores them (shown as "NON recapitata" in the order). With **Resend**:
+
+1. Verify your sending domain in Resend (add the DNS records it shows) and create an API key.
+2. In Vercel set `RESEND_API_KEY` and `EMAIL_FROM` (for example `Bottega <ordini@your-domain>`; the domain must be the verified one). Optional: `EMAIL_REPLY_TO`. Redeploy.
+3. Messages are retried up to 5 times (same idempotency key, so no duplicates); failures stay visible on the order ("failed" plus the provider error, e.g. `Resend 403` for an unverified domain). The retry happens whenever a payment event arrives, when you press **Riconcilia** in `/admin/orders`, and in the daily cron.
+4. Emails created before the key was set stay marked as not delivered; they are not re-sent automatically.
+5. Resend becomes a data processor of customer emails and names: list it in the privacy notice (`PENDING_ADVISER`). Emails are plain text, without tracking.
 ## Checks
 
 ```powershell
