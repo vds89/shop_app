@@ -99,6 +99,15 @@ Caveats while it is on: it is clearly labelled as a simulation and nobody is cha
 - After correcting the destination in Stripe (Developers → Webhooks → your endpoint → Edit destination), open the failed event and press **Resend** (or wait for Stripe's automatic retry). The order then becomes paid and the confirmation email is queued.
 - If you land on a 404 after paying, the order page still works at `https://<site>/it/order/<token>`; the token is the last part of the broken address.
 - **Resend sender address:** `EMAIL_FROM` must be on a domain verified in Resend. A free mailbox such as `…@gmail.com` cannot be verified and will be rejected. For a first test without a domain, use `EMAIL_FROM="Bottega <onboarding@resend.dev>"`; in that mode Resend only delivers to the email address of your own Resend account, so place the test order using that address as the customer email. Check Resend's current documentation for the exact limits. To email real customers you need your own domain. Use `EMAIL_REPLY_TO` for your gmail address if you want replies to land there.
+### Verifying your sending domain in Resend
+
+Status **Not Started** means Resend has not yet found its DNS records. Until the domain is **Verified**, every send from it is rejected.
+
+1. You must control the DNS of the domain (for `resend.bottega.dev`, the DNS of `bottega.dev`: at the registrar or wherever its nameservers point). If you do not own `bottega.dev` you cannot verify it; use a domain you own (a domain costs roughly €10 a year) or the `onboarding@resend.dev` test sender above.
+2. Resend → Domains → your domain → copy **each DNS record exactly as shown** (typically two for sending, MX and TXT/SPF, one DKIM TXT, plus an optional DMARC TXT). Add them at your DNS provider, matching Type, Name and Value. Many providers add the domain automatically to the Name, so you may only need the part before it.
+3. Back in Resend press **Verify DNS records**. It goes to *Pending* and then *Verified*; this usually takes minutes but can take up to a day or more.
+4. In Vercel set `EMAIL_FROM` to an address on that exact domain, e.g. `Bottega <ordini@resend.bottega.dev>`, and redeploy.
+5. For an order whose email already failed: `/admin/orders/<id>` → **Riprova invio email**. The list shows the provider's error next to each message. Resend's own **Emails** log shows what it received and why it refused.
 Local test of the whole flow without any account:
 
 ```powershell

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { audit, db } from "@/lib/db";
-import { markDelivered, markShipped, reconcileOrders, refundOrder, resolveReview, returnToStock, setFiscal, updateWithdrawal } from "@/lib/order-ops";
+import { markDelivered, markShipped, retryOrderEmails, reconcileOrders, refundOrder, resolveReview, returnToStock, setFiscal, updateWithdrawal } from "@/lib/order-ops";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (id: number, q: string) => redirect(`/admin/orders/${id}?${q}`);
@@ -42,6 +42,15 @@ export async function refundAction(f: FormData) {
   if (!Number.isFinite(eur) || cents <= 0) err(id, "Importo non valido.");
   const r = await refundOrder(id, cents, str(f, "reason"), user.id);
   if (!r.ok) err(id, r.error);
+  back(id, "saved=1");
+}
+
+export async function retryEmailsAction(f: FormData) {
+  const user = await requireAdmin();
+  const id = Number(f.get("id"));
+  const r = await retryOrderEmails(id, user.id);
+  if (r.queued === 0) err(id, "Nessuna email da reinviare.");
+  if (r.failed > 0 && r.sent === 0) err(id, "Invio non riuscito: vedi l'errore accanto all'email nell'elenco.");
   back(id, "saved=1");
 }
 

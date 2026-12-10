@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { formatPrice } from "@/lib/i18n";
 import { FISC, FUL, PAY, STOCK } from "@/lib/order-labels";
 import { AdminShell, Notice } from "@/components/admin/AdminShell";
-import { deliveredAction, fiscalAction, refundAction, resolveReviewAction, returnStockAction, shipAction } from "../../order-actions";
+import { deliveredAction, fiscalAction, refundAction, resolveReviewAction, retryEmailsAction, returnStockAction, shipAction } from "../../order-actions";
 
 type O = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const when = (ms: number | null) => (ms ? new Date(Number(ms)).toLocaleString("it-IT") : "—");
@@ -168,7 +168,15 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
         <section className="rounded-xl border border-line bg-surface p-5">
           <h2 className="font-serif text-xl">Email (coda)</h2>
           {emails.length === 0 ? <p className="mt-2 text-sm text-muted">Nessuna.</p> : (
-            <ul className="mt-2 space-y-1 text-sm">{emails.map((e, i) => <li key={i}>{e.kind} → {e.to_email} · <strong>{e.status === "fake" ? "salvata, NON recapitata (adattatore finto)" : e.status}</strong>{e.last_error && e.status !== "fake" ? ` · ${e.last_error}` : ""}</li>)}</ul>
+            <>
+              <ul className="mt-2 space-y-1 text-sm">{emails.map((e, i) => <li key={i}>{e.kind} → {e.to_email} · <strong>{e.status === "fake" ? "salvata, NON recapitata (adattatore finto)" : e.status === "sent" ? "inviata" : e.status === "pending" ? "in attesa di invio" : e.status === "failed" ? "fallita" : e.status}</strong>{e.last_error && e.status !== "fake" ? ` · ${e.last_error}` : ""}</li>)}</ul>
+              {emails.some((e) => e.status !== "sent") ? (
+                <form action={retryEmailsAction} className="mt-3">
+                  <input type="hidden" name="id" value={id} />
+                  <button className="btn btn-ghost btn-sm">Riprova invio email</button>
+                </form>
+              ) : null}
+            </>
           )}
         </section>
         <section className="rounded-xl border border-line bg-surface p-5">

@@ -292,6 +292,19 @@ d("checkout (real Postgres, fake provider)", () => {
     void email;
   });
 
+  it("an operator can re-queue undelivered emails of an order (failed, exhausted or fake) and they are sent again once", async () => {
+    await product("rty", { stock: 1 });
+    const r = await buy("rty");
+    const evt = signed("checkout.session.completed", await sessionObj(r.orderId));
+    await webhook.handleWebhook(evt.payload, evt.header, "fake");
+    await pool.query("UPDATE outbox SET status = 'failed', attempts = 5, last_error = 'Resend 403' WHERE order_id = $1", [r.orderId]);
+    const res = await ops.retryOrderEmails(r.orderId, 1);
+    expect(res.queued).toBe(1);
+    const row = (await pool.query("SELECT status, attempts, last_error FROM outbox WHERE order_id = $1", [r.orderId])).rows[0];
+    expect(row.status).toBe("fake"); // no RESEND_API_KEY in tests: stored, never delivered
+    expect((await ops.retryOrderEmails(r.orderId, 1)).queued).toBe(1); // fake ones can be re-queued
+  });
+
   it("emails are queued in the outbox, delivered by the fake adapter as 'fake' (never silently 'sent')", async () => {
     await email.flushOutbox(100);
     const left = (await pool.query("SELECT COUNT(*)::int AS n FROM outbox WHERE status = 'pending'")).rows[0].n;

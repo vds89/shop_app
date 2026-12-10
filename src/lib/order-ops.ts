@@ -109,6 +109,15 @@ export async function refundOrder(orderId: number, amountMinor: number, reason: 
   }
 }
 
+/* ---------------- email retry ---------------- */
+/** Re-queues emails of one order that were not delivered (failed, still pending, or only stored by the fake adapter) and sends them now. */
+export async function retryOrderEmails(orderId: number, userId: number): Promise<{ queued: number; sent: number; failed: number }> {
+  const queued = await db.exec("UPDATE outbox SET status = 'pending', attempts = 0, last_error = '' WHERE order_id = ? AND status IN ('failed','pending','fake')", [orderId]);
+  await audit(userId, "order.email_retry", "order", orderId, `${queued} emails`);
+  const r = await flushOutbox(50);
+  return { queued, sent: r.sent, failed: r.failed };
+}
+
 /* ---------------- fulfilment ---------------- */
 export async function markShipped(orderId: number, carrier: string, tracking: string, userId: number): Promise<RefundResult> {
   if (!carrier.trim() || !tracking.trim()) return { ok: false, error: "Corriere e tracking sono obbligatori." };
