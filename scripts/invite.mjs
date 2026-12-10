@@ -35,7 +35,8 @@ try {
   if (rows[0]) await client.query("UPDATE users SET invite_hash = $1, invite_expires = $2 WHERE id = $3", [hash, expires, rows[0].id]);
   else await client.query("INSERT INTO users (email, invite_hash, invite_expires, created_at) VALUES ($1,$2,$3,$4)", [email, hash, expires, Date.now()]);
   await client.query("INSERT INTO audit_log (user_id, action, entity, entity_id, detail, at) VALUES (NULL,'invite.create','user',$1,'cli',$2)", [email, Date.now()]);
-  const base = process.env.SITE_URL ?? "http://localhost:3000";
+  let base = "http://localhost:3000";
+try { base = new URL(process.env.SITE_URL || base).origin; } catch { /* keep default */ }
   console.log(`\nInvite for ${email} (valid 48h, single use):\n${base}/admin/invite/${token}\n`);
 } finally {
   await client.end();

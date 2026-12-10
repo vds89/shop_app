@@ -72,6 +72,20 @@ describe("email adapter (Resend)", () => {
   });
 });
 
+describe("SITE_URL", () => {
+  it("is reduced to its origin so a path like /it cannot double the locale in redirects", async () => {
+    const { normalizeSiteUrl } = await import("@/lib/site");
+    expect(normalizeSiteUrl("https://shop.example.com")).toBe("https://shop.example.com");
+    expect(normalizeSiteUrl("https://shop.example.com/")).toBe("https://shop.example.com");
+    expect(normalizeSiteUrl("https://shop.example.com/it")).toBe("https://shop.example.com");
+    expect(normalizeSiteUrl("https://shop.example.com/it/?x=1#y")).toBe("https://shop.example.com");
+    expect(normalizeSiteUrl("shop.example.com/it")).toBe("https://shop.example.com");
+    expect(normalizeSiteUrl("")).toBe("http://localhost:3000");
+    expect(normalizeSiteUrl(undefined)).toBe("http://localhost:3000");
+    expect(normalizeSiteUrl("http://localhost:3000/it")).toBe("http://localhost:3000");
+  });
+});
+
 describe("order token", () => {
   it("is deterministic per order and nonce, and different otherwise", async () => {
     process.env.ORDER_TOKEN_SECRET = "x".repeat(40);

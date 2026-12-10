@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { normalizeSiteUrl } from "@/lib/site";
 
 export type ProviderName = "stripe" | "fake";
 export type CheckoutStatus = { enabled: true; provider: ProviderName } | { enabled: false; reason: string };
@@ -8,7 +9,7 @@ const isProd = () => process.env.NODE_ENV === "production";
 
 /** Public base URL used for redirects. Never derived from request headers. */
 export function siteBase(): string {
-  return (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return normalizeSiteUrl(process.env.SITE_URL);
 }
 export const fakeBaseUrl = siteBase;
 

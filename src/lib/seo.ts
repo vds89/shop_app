@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { locales, type Locale } from "@/lib/i18n";
+import { normalizeSiteUrl } from "@/lib/site";
 
-export const siteUrl = (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+export const siteUrl = normalizeSiteUrl(process.env.SITE_URL);
 export const indexingAllowed = process.env.ALLOW_INDEXING === "true";
 
 export function languageAlternates(path: string, available: readonly Locale[] = locales) {
