@@ -59,6 +59,7 @@ export default async function Shop({
     return nq.split(/\s+/).every((w) => hay.includes(w));
   });
   const filtered = !!(q || category || availability);
+  const catalogueEmpty = filtered ? false : list.length === 0;
   const sorted =
     sort === "recent"
       ? [...list].reverse()
@@ -147,9 +148,9 @@ export default async function Shop({
 
         {sorted.length === 0 ? (
           <div className="mt-8 rounded-xl bg-papaya p-10 text-center">
-            <h2 className="display text-3xl">{t.shop.emptyTitle}</h2>
-            <p className="mt-2 text-muted">{t.shop.emptyText}</p>
-            <Link href={`/${locale}/shop`} className="btn mt-6">{t.shop.reset}</Link>
+            <h2 className="display text-3xl">{catalogueEmpty ? t.shop.comingSoonTitle : t.shop.emptyTitle}</h2>
+            <p className="mt-2 text-muted">{catalogueEmpty ? t.shop.comingSoonText : t.shop.emptyText}</p>
+            {catalogueEmpty ? null : <Link href={`/${locale}/shop`} className="btn mt-6">{t.shop.reset}</Link>}
           </div>
         ) : (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-12">

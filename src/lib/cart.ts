@@ -4,7 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 export type CartLine = { slug: string; qty: number };
 
-const KEY = "shop-demo-cart-v1";
+const KEY = "casa-bottege-cart-v1";
 const listeners = new Set<() => void>();
 const EMPTY = "[]";
 

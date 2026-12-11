@@ -51,8 +51,9 @@ function imageUrls(row: Row, mediaIds: string[]): string[] {
 
 function altFor(locale: Locale, name: string, i: number, total: number, real: boolean) {
   const n = total > 1 ? ` (${i + 1}/${total})` : "";
-  if (real) return `${name}${n}`;
-  return locale === "it" ? `Foto segnaposto: ${name}${n}` : `Placeholder photo: ${name}${n}`;
+  void locale;
+  void real;
+  return `${name}${n}`;
 }
 
 async function map(rows: Row[]): Promise<Product[]> {

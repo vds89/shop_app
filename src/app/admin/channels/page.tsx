@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { AdminShell } from "@/components/admin/AdminShell";
 
-// Qualitative notes only: fees, eligibility and rules change and must be re-verified on the official pages (PENDING_OWNER).
+// Qualitative notes only: fees, eligibility and rules change and must be re-verified on the official pages (owner to confirm).
 const rows = [
   ["Negozio proprio", "Sì (controllo su brand e dati)", "Costi di pagamento per ordine (verificare Stripe Italia)", "Tutto gestito da te", "Pubblicazione: gestita qui", "Canale predefinito"],
   ["Etsy", "Da verificare per il tuo account/categoria/paese", "Commissioni e costi di inserzione: verificare sul sito ufficiale", "Spedizione e stock gestiti manualmente", "Solo copia/incolla manuale: nessuna pubblicazione automatica", "Primo canale di scoperta consigliato"],

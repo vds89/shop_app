@@ -79,7 +79,7 @@ export function matchTotp(secret: string, code: string, lastStep: number, now = 
 }
 
 export function otpauthUri(email: string, secret: string): string {
-  const issuer = "Bottega Demo";
+  const issuer = "Casa Bottega";
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }
 

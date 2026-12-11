@@ -96,7 +96,6 @@ export default async function ProductPage({
             alt={copy.alts[0]}
             sizes="(min-width: 1024px) 50vw, 100vw"
             priority
-            label={p.demoLabel}
           />
           {product.images.length > 1 ? (
             <ul className="grid grid-cols-3 gap-3">
@@ -152,13 +151,18 @@ export default async function ProductPage({
                 <dd>{copy.care}</dd>
               </div>
             ) : null}
-            <div className="grid gap-1 p-3 sm:grid-cols-[10rem_1fr]">
-              <dt className="font-semibold">{p.warnings}</dt>
-              <dd>{copy.warnings ?? p.warningsNone}</dd>
-            </div>
+            {copy.warnings ? (
+              <div className="grid gap-1 p-3 sm:grid-cols-[10rem_1fr]">
+                <dt className="font-semibold">{p.warnings}</dt>
+                <dd>{copy.warnings}</dd>
+              </div>
+            ) : null}
             <div className="grid gap-1 p-3 sm:grid-cols-[10rem_1fr]">
               <dt className="font-semibold">{p.shipping}</dt>
-              <dd>{p.shippingText}</dd>
+              <dd>
+                {p.shippingText}{" "}
+                <Link href={`/${locale}/returns`} className="underline">{p.returnsLink}</Link>
+              </dd>
             </div>
           </dl>
           <p className="text-xs text-muted">SKU: {product.sku}</p>

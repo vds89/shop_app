@@ -140,7 +140,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
 
       <section className="mt-6 rounded-xl border border-line bg-surface p-5" aria-labelledby="fisc">
         <h2 id="fisc" className="font-serif text-xl">Fiscale</h2>
-        <p className="mt-2 text-sm text-muted">La ricevuta del provider e questa pagina NON sono una fattura elettronica. Il trattamento (regime, IVA, fattura sì/no) va deciso con il commercialista (PENDING_ADVISER).</p>
+        <p className="mt-2 text-sm text-muted">La ricevuta del provider e questa pagina NON sono una fattura elettronica. Il trattamento (regime, IVA, fattura sì/no) va deciso con il commercialista.</p>
         {paid || o.payment_status === "refunded" ? (
           <form action={fiscalAction} className="mt-3 grid gap-3 sm:grid-cols-3">
             <input type="hidden" name="id" value={id} />

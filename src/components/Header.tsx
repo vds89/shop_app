@@ -7,9 +7,6 @@ export async function Header({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
-      <p className="bg-ink px-4 py-2 text-center text-xs font-medium tracking-wide text-wheat sm:text-sm">
-        {t.demoBanner}
-      </p>
       <div className="relative mx-auto flex min-h-[72px] max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-8">
         <Link
           href={`/${locale}`}

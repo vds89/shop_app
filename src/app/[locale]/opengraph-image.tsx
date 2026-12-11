@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { dictionaries, isLocale, defaultLocale } from "@/lib/i18n";
 
-export const alt = "Bottega Demo";
+export const alt = "Casa Bottega";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

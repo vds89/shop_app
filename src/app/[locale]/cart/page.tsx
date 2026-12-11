@@ -29,7 +29,7 @@ export default async function Cart({ params }: { params: Promise<{ locale: strin
   return (
     <div className="wrap page">
       <h1 className="display text-4xl sm:text-6xl">{t.cart.title}</h1>
-      <p className="mb-6 mt-2 text-muted">{t.demoBanner}</p>
+      <div className="mb-6" />
       <CartView locale={locale} catalogue={catalogue} checkoutEnabled={checkoutStatus().enabled} />
     </div>
   );

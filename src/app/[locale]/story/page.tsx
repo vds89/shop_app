@@ -17,7 +17,6 @@ export default async function Story({ params }: { params: Promise<{ locale: stri
   return (
     <div className="wrap page"><div className="max-w-prose">
       <h1 className="display text-4xl sm:text-6xl">{t.heading}</h1>
-      <p className="mt-4 rounded-xl border border-line bg-surface p-4 font-medium">{t.placeholder}</p>
       {t.paragraphs.map((x) => (
         <p key={x} className="mt-4 text-lg">{x}</p>
       ))}

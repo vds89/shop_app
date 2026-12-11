@@ -16,7 +16,7 @@ export function AdminShell({ user, children }: { user: AdminUser; children: Reac
     <>
       <header className="border-b border-line bg-surface">
         <div className="wrap flex flex-wrap items-center justify-between gap-3 py-3">
-          <Link href="/admin" className="font-serif text-xl font-semibold no-underline">Bottega · Admin</Link>
+          <Link href="/admin" className="font-serif text-xl font-semibold no-underline">Casa Bottega · Admin</Link>
           <nav aria-label="Amministrazione" className="flex flex-wrap items-center gap-1">
             {links.map(([href, label]) => (
               <Link key={href} href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium uppercase tracking-[0.12em] no-underline hover:text-accent">

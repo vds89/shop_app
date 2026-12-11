@@ -35,7 +35,7 @@ export default async function Checkout({ params }: { params: Promise<{ locale: s
   return (
     <div className="wrap page">
       <h1 className="display mb-8 text-4xl sm:text-6xl">{t.title}</h1>
-      <CheckoutForm locale={locale} catalogue={catalogue} destinations={destinations} />
+      <CheckoutForm locale={locale} catalogue={catalogue} destinations={destinations} testMode={status.test} />
     </div>
   );
 }

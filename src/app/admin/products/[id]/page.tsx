@@ -123,7 +123,7 @@ export default async function EditProduct({
 
           <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="foto">
             <h2 id="foto" className="font-serif text-xl">Foto</h2>
-            {p.mediaIds.length === 0 ? <p className="mt-2 text-sm text-muted">Nessuna foto caricata: il sito mostra un segnaposto.</p> : null}
+            {p.mediaIds.length === 0 ? <p className="mt-2 text-sm text-muted">Nessuna foto caricata.</p> : null}
             <ul className="mt-3 grid grid-cols-2 gap-3">
               {p.mediaIds.map((mid, i) => (
                 <li key={mid} className="rounded-xl border border-line p-2">

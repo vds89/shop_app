@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { normalizeSiteUrl } from "@/lib/site";
 
 export type ProviderName = "stripe" | "fake";
-export type CheckoutStatus = { enabled: true; provider: ProviderName } | { enabled: false; reason: string };
+export type CheckoutStatus = { enabled: true; provider: ProviderName; test: boolean } | { enabled: false; reason: string };
 
 const isProd = () => process.env.NODE_ENV === "production";
 
@@ -34,11 +34,12 @@ export function checkoutStatus(env: NodeJS.ProcessEnv = process.env): CheckoutSt
       return { enabled: false, reason: "Live Stripe key present but LIVE_CHECKOUT_APPROVED is not set to true." };
     }
     if (!/^(sk|rk)_(test|live)_/.test(key)) return { enabled: false, reason: "STRIPE_SECRET_KEY is not a valid Stripe key." };
+    const live = /^(sk|rk)_live_/.test(key);
     if (!env.STRIPE_WEBHOOK_SECRET) return { enabled: false, reason: "STRIPE_WEBHOOK_SECRET is not set." };
     if (isProd() && !siteBase().startsWith("https://")) return { enabled: false, reason: "SITE_URL must be https in production." };
-    return { enabled: true, provider: "stripe" };
+    return { enabled: true, provider: "stripe", test: !live };
   }
-  if (!isProd() || env.ALLOW_FAKE_PAYMENTS === "1") return { enabled: true, provider: "fake" };
+  if (!isProd() || env.ALLOW_FAKE_PAYMENTS === "1") return { enabled: true, provider: "fake", test: true };
   return { enabled: false, reason: "No payment provider configured." };
 }
 

@@ -72,6 +72,60 @@ describe("email adapter (Resend)", () => {
   });
 });
 
+describe("legal texts", () => {
+  const seller = { name: "Mario Rossi", address: "Via Roma 1, 20100 Milano", vatId: "IT12345678901", email: "info@example.com", phone: "", pec: "", registry: "" };
+  const empty = { name: "", address: "", vatId: "", email: "", phone: "", pec: "", registry: "" };
+
+  it("exist in both languages with the same structure, carry the seller identity, and contain no placeholder markers", async () => {
+    const { termsDoc, privacyDoc, returnsDoc } = await import("@/lib/legal");
+    for (const mk of [
+      (l: "it" | "en", s: typeof seller) => termsDoc(l, s, "Casa Bottega"),
+      (l: "it" | "en", s: typeof seller) => privacyDoc(l, s, "Casa Bottega"),
+      (l: "it" | "en", s: typeof seller) => returnsDoc(l, s, "Casa Bottega", "https://x.example/it/withdrawal"),
+    ]) {
+      const it = mk("it", seller), en = mk("en", seller);
+      expect(it.sections.length).toBe(en.sections.length);
+      expect(it.sections.length).toBeGreaterThanOrEqual(6);
+      for (const d of [it, en]) {
+        const text = d.sections.map((s) => s.h + " " + s.p.join(" ")).join(" ");
+        expect(text).not.toMatch(/PENDING|placeholder|segnaposto|demo|lorem/i);
+        expect(text).toContain("Mario Rossi");
+        expect(text).toContain("info@example.com");
+      }
+    }
+  });
+
+  it("terms and privacy show the tax identifier", async () => {
+    const { termsDoc, privacyDoc } = await import("@/lib/legal");
+    for (const d of [termsDoc("it", seller, "x"), privacyDoc("en", seller, "x")]) expect(d.sections.map((s) => s.p.join(" ")).join(" ")).toContain("IT12345678901");
+  });
+
+  it("never invent seller details when they are not configured", async () => {
+    const { termsDoc } = await import("@/lib/legal");
+    const text = termsDoc("it", empty, "Casa Bottega").sections.map((s) => s.p.join(" ")).join(" ");
+    expect(text).toContain("Venditore: Casa Bottega");
+    expect(text).not.toMatch(/Partita IVA|P\.IVA|Via /);
+  });
+
+  it("state the 14-day withdrawal period, the guarantee reference and the model form", async () => {
+    const { termsDoc, returnsDoc } = await import("@/lib/legal");
+    const r = returnsDoc("it", seller, "Casa Bottega", "https://x/it/withdrawal").sections.map((s) => s.h + s.p.join(" ")).join(" ");
+    expect(r).toMatch(/14 giorni/);
+    expect(r).toMatch(/Modulo tipo di recesso/);
+    expect(r).toContain("https://x/it/withdrawal");
+    expect(termsDoc("it", seller, "x").sections.map((s) => s.p.join(" ")).join(" ")).toMatch(/articoli 128/);
+  });
+});
+
+describe("seller", () => {
+  it("lists the missing identity fields and cleans values", async () => {
+    const { sellerMissing, sellerInfo } = await import("@/lib/seller");
+    expect(sellerMissing({} as any)).toEqual(["SELLER_LEGAL_NAME", "SELLER_ADDRESS", "SELLER_VAT_ID", "SELLER_EMAIL"]);
+    expect(sellerMissing({ SELLER_LEGAL_NAME: "a", SELLER_ADDRESS: "b", SELLER_VAT_ID: "c", SELLER_EMAIL: "d" } as any)).toEqual([]);
+    expect(sellerInfo({ SELLER_LEGAL_NAME: "  Mario  " } as any).name).toBe("Mario");
+  });
+});
+
 describe("SITE_URL", () => {
   it("is reduced to its origin so a path like /it cannot double the locale in redirects", async () => {
     const { normalizeSiteUrl } = await import("@/lib/site");
@@ -83,6 +137,25 @@ describe("SITE_URL", () => {
     expect(normalizeSiteUrl("")).toBe("http://localhost:3000");
     expect(normalizeSiteUrl(undefined)).toBe("http://localhost:3000");
     expect(normalizeSiteUrl("http://localhost:3000/it")).toBe("http://localhost:3000");
+  });
+});
+
+describe("email adapter (SMTP)", () => {
+  it("is selected without a Resend key, sends plain text with reply-to, defaults the sender to the SMTP user, and surfaces errors", async () => {
+    const { sender, smtpSender } = await import("@/lib/email");
+    expect(sender({ SMTP_USER: "a@gmail.com", SMTP_PASSWORD: "x" } as any).name).toBe("real");
+    expect(sender({ SMTP_USER: "a@gmail.com" } as any).name).toBe("fake");
+    expect(sender({ RESEND_API_KEY: "re_1", SMTP_USER: "a@gmail.com", SMTP_PASSWORD: "x" } as any).name).toBe("real");
+    const sent: any[] = [];
+    const ok = { sendMail: async (m: any) => void sent.push(m) };
+    await smtpSender({ SMTP_USER: "shop@gmail.com", EMAIL_REPLY_TO: "reply@gmail.com" } as any, ok)({ to: "c@example.com", subject: "S", body: "B", idempotencyKey: "k" });
+    expect(sent[0]).toMatchObject({ from: "shop@gmail.com", to: "c@example.com", subject: "S", text: "B", replyTo: "reply@gmail.com" });
+    expect(sent[0].html).toBeUndefined();
+    await smtpSender({ SMTP_USER: "shop@gmail.com", EMAIL_FROM: "Casa Bottega <shop@gmail.com>" } as any, ok)({ to: "c@example.com", subject: "S", body: "B", idempotencyKey: "k" });
+    expect(sent[1].from).toBe("Casa Bottega <shop@gmail.com>");
+    const bad = { sendMail: async () => { throw new Error("535 bad credentials"); } };
+    await expect(smtpSender({ SMTP_USER: "x@gmail.com" } as any, bad)({ to: "c@example.com", subject: "S", body: "B", idempotencyKey: "k" })).rejects.toThrow(/535/);
+    await expect(smtpSender({} as any, ok)({ to: "c@example.com", subject: "S", body: "B", idempotencyKey: "k" })).rejects.toThrow(/EMAIL_FROM or SMTP_USER/);
   });
 });
 

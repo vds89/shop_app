@@ -13,7 +13,7 @@ export default async function Withdrawals({ searchParams }: { searchParams: Prom
   return (
     <AdminShell user={user}>
       <h1 className="display text-4xl">Recessi</h1>
-      <p className="mt-2 max-w-prose text-muted">Ogni dichiarazione riceve subito una conferma con data e ora per email. Il termine (di norma 14 giorni dal ricevimento della merce) va verificato con il consulente (PENDING_ADVISER) e prescinde dalla logistica del reso: per questo è mostrata la data di consegna.</p>
+      <p className="mt-2 max-w-prose text-muted">Ogni dichiarazione riceve subito una conferma con data e ora per email. Il termine è di 14 giorni dal ricevimento della merce e prescinde dalla logistica del reso: per questo è mostrata la data di consegna.</p>
       <div className="mt-4"><Notice saved={sp.saved} /></div>
       {rows.length === 0 ? <p className="rounded-xl bg-papaya p-8 text-center">Nessuna richiesta di recesso.</p> : (
         <ul className="space-y-4">

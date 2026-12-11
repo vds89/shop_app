@@ -51,7 +51,7 @@ export function listingText(p: Product, locale: Locale): string | null {
 const CHECKLIST = `CHANNEL CHECKLIST (generic) — manual copy/paste only; nothing is published automatically.
 - Verify seller/category/country eligibility of the channel for your account before listing.
 - Allocate this SKU to ONE active selling channel until verified stock sync exists.
-- Check product-specific obligations (safety, labelling, materials claims) with your adviser: PENDING_ADVISER.
+- Check product-specific obligations (safety, labelling, materials claims) with your adviser.
 - Confirm price, shipping and returns text on the channel match the shop.
 - products.csv is a generic spreadsheet, NOT a universal import format for any marketplace.
 `;

@@ -10,8 +10,8 @@ export type CheckoutProduct = { slug: string; name: string; priceMinor: number; 
 export type CheckoutDest = { country: string; name: string; shipping_minor: number; delivery_days: string };
 
 export function CheckoutForm({
-  locale, catalogue, destinations,
-}: { locale: Locale; catalogue: CheckoutProduct[]; destinations: CheckoutDest[] }) {
+  locale, catalogue, destinations, testMode,
+}: { locale: Locale; catalogue: CheckoutProduct[]; destinations: CheckoutDest[]; testMode: boolean }) {
   const t = dictionaries[locale];
   const c = t.checkout;
   const { lines } = useCart();
@@ -49,7 +49,7 @@ export function CheckoutForm({
     <form action={action} className="grid gap-8 lg:grid-cols-[1fr_22rem]">
       <input type="hidden" name="lines" value={JSON.stringify(rows.map((r) => ({ slug: r.line.slug, qty: r.qty })))} />
       <div className="flex flex-col gap-5">
-        <p className="rounded-xl bg-wheat p-3 text-sm font-medium">{c.sandbox}</p>
+        {testMode ? <p className="rounded-xl bg-wheat p-3 text-sm font-medium">{c.sandbox}</p> : null}
         {state.error ? (
           <p role="alert" className="rounded-xl bg-[#fadde2] p-3 font-medium text-[#8f1f37]">{state.error}</p>
         ) : null}
@@ -73,6 +73,10 @@ export function CheckoutForm({
             {c.terms} <Link href={`/${locale}/terms`} className="underline" target="_blank">{c.termsLink}</Link>
           </span>
         </label>
+        <p className="text-sm text-muted">
+          {c.privacyPre}
+          <Link href={`/${locale}/privacy`} className="underline" target="_blank">{c.privacyLink}</Link>.
+        </p>
         <label className="flex items-start gap-3">
           <input type="checkbox" name="marketing" className="mt-1 h-5 w-5" />
           <span>{c.marketing}</span>

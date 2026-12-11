@@ -2,6 +2,7 @@ import Link from "next/link";
 import { adminProducts, type Product } from "@/data/products";
 import { requireAdmin } from "@/lib/auth";
 import { AdminShell, Notice } from "@/components/admin/AdminShell";
+import { sellerMissing } from "@/lib/seller";
 import { formatPrice } from "@/lib/i18n";
 import { normalize } from "@/data/products";
 
@@ -42,6 +43,11 @@ export default async function AdminHome({
           <Link href="/admin/products/new" className="btn">Nuovo prodotto</Link>
         </div>
       </div>
+      {sellerMissing().length > 0 ? (
+        <p role="note" className="mt-4 rounded-xl border-2 border-[#8f1f37] bg-[#fadde2] p-4 text-sm font-medium text-[#8f1f37]">
+          Dati del venditore incompleti: nelle pagine legali, nel footer e nei contatti mancano {sellerMissing().join(", ")}. Impostali nelle variabili d&apos;ambiente di Vercel (SELLER_*): i pagamenti non sono bloccati, ma le pagine legali restano incomplete.
+        </p>
+      ) : null}
       {sp.deleted ? <Notice saved="1" /> : null}
       <form method="get" role="search" className="mt-6 grid gap-3 rounded-xl bg-papaya p-4 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
         <div>

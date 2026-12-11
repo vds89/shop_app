@@ -57,12 +57,12 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               alt={hero.copy[locale]!.alts[0]}
               sizes="(min-width: 768px) 40vw, 90vw"
               priority
-              label={t.product.demoLabel}
             />
           </div>
         ) : null}
       </section>
 
+      {cats.length > 0 ? (
       <section className="wrap" aria-labelledby="cats">
         <h2 id="cats" className="eyebrow">{t.home.categories}</h2>
         <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
@@ -80,20 +80,30 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           ))}
         </ul>
       </section>
+      ) : null}
 
+      {list.length === 0 ? (
+        <section className="wrap mt-20" aria-labelledby="soon">
+          <div className="rounded-xl bg-papaya p-10 text-center">
+            <h2 id="soon" className="display text-3xl sm:text-4xl">{t.shop.comingSoonTitle}</h2>
+            <p className="mt-2 text-muted">{t.shop.comingSoonText}</p>
+          </div>
+        </section>
+      ) : (
       <section className="wrap mt-20" aria-labelledby="featured">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="featured" className="display text-3xl sm:text-5xl">{t.home.featured}</h2>
           <Link href={`/${locale}/shop`} className="btn btn-ghost btn-sm">{t.home.seeAll}</Link>
         </div>
         <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-12">
-          {featured.map((p) => (
+          {(featured.length > 0 ? featured : list.slice(0, 4)).map((p) => (
             <li key={p.slug}>
               <ProductCard product={p} copy={p.copy[locale]!} locale={locale} />
             </li>
           ))}
         </ul>
       </section>
+      )}
 
       <section className="wrap mt-24" aria-labelledby="values">
         <h2 id="values" className="eyebrow">{t.home.valuesTitle}</h2>

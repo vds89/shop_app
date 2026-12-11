@@ -44,7 +44,7 @@ export async function GET(
     default:
       shape = `<rect x="140" y="230" width="320" height="330" rx="56" fill="${tone}"/><rect x="185" y="275" width="230" height="240" rx="36" fill="${light}" opacity=".6"/><circle cx="300" cy="395" r="38" fill="${dark}" opacity=".7"/>`;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="${bg}"/>${shape}<rect x="0" y="740" width="600" height="60" fill="#3e012f" opacity=".85"/><text x="300" y="777" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" fill="#fff" letter-spacing="2">FOTO SEGNAPOSTO / PLACEHOLDER</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="${bg}"/>${shape}</svg>`;
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml",

@@ -18,7 +18,7 @@ export default async function Fiscal({ searchParams }: { searchParams: Promise<{
         <h1 className="display text-4xl">Coda fiscale</h1>
         <form action="/admin/fiscal/export" method="get"><button className="btn btn-wheat btn-sm">Esporta CSV per il commercialista</button></form>
       </div>
-      <p className="mt-3 max-w-prose text-muted">Tre documenti distinti: l&apos;ordine interno, la ricevuta di pagamento del provider e l&apos;eventuale documento fiscale. Né la ricevuta del provider né una pagina del negozio sono una fattura elettronica: il negozio non invia nulla allo SdI. Regime, IVA e obbligo di fattura vanno stabiliti con il commercialista (PENDING_ADVISER); l&apos;export contiene i campi minimi per lavorare sul portale Fatture e Corrispettivi dove applicabile.</p>
+      <p className="mt-3 max-w-prose text-muted">Tre documenti distinti: l&apos;ordine interno, la ricevuta di pagamento del provider e l&apos;eventuale documento fiscale. Né la ricevuta del provider né una pagina del negozio sono una fattura elettronica: il negozio non invia nulla allo SdI. Regime, IVA e obbligo di fattura vanno stabiliti con il commercialista; l&apos;export contiene i campi minimi per lavorare sul portale Fatture e Corrispettivi dove applicabile.</p>
       <p className="mt-3 text-sm"><Link href={sp.all ? "/admin/fiscal" : "/admin/fiscal?all=1"}>{sp.all ? "Mostra solo da valutare" : "Mostra tutti gli ordini pagati"}</Link></p>
       {rows.length === 0 ? <p className="mt-6 rounded-xl bg-papaya p-8 text-center">Niente da valutare.</p> : (
         <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface">

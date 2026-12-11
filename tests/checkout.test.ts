@@ -285,8 +285,12 @@ d("checkout (real Postgres, fake provider)", () => {
 
   it("checkout fails closed: live keys need explicit approval, and the fake provider is off in production", () => {
     const base = { ORDER_TOKEN_SECRET: "x".repeat(40) } as any;
-    expect(cfg.checkoutStatus({ ...base, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_1" }).enabled).toBe(false);
-    expect(cfg.checkoutStatus({ ...base, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_1", LIVE_CHECKOUT_APPROVED: "true" }).enabled).toBe(true);
+    const seller = { SELLER_LEGAL_NAME: "Mario Rossi", SELLER_ADDRESS: "Via Roma 1, 20100 Milano", SELLER_VAT_ID: "IT12345678901", SELLER_EMAIL: "info@example.com" };
+    expect(cfg.checkoutStatus({ ...base, ...seller, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_1" }).enabled).toBe(false);
+    expect(cfg.checkoutStatus({ ...base, ...seller, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_1", LIVE_CHECKOUT_APPROVED: "true" })).toMatchObject({ enabled: true, test: false });
+    // seller details are informational only: they do not gate payments
+    expect(cfg.checkoutStatus({ ...base, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_1", LIVE_CHECKOUT_APPROVED: "true" })).toMatchObject({ enabled: true, test: false });
+    expect(cfg.checkoutStatus({ ...base, STRIPE_SECRET_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_1" })).toMatchObject({ enabled: true, test: true });
     expect(cfg.checkoutStatus({ ...base, STRIPE_SECRET_KEY: "sk_test_abc" }).enabled).toBe(false);
     expect(cfg.checkoutStatus({ ...base, STRIPE_SECRET_KEY: "nonsense", STRIPE_WEBHOOK_SECRET: "w" }).enabled).toBe(false);
     void email;

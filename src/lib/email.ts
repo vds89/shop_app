@@ -1,4 +1,5 @@
 import "server-only";
+import nodemailer from "nodemailer";
 import { db, type Db } from "@/lib/db";
 import { formatPrice, type Locale } from "@/lib/i18n";
 import { orderLink } from "@/lib/orders";
@@ -14,20 +15,20 @@ export type EmailKind = "order_confirmation" | "shipping" | `refund:${number}` |
 
 const T = {
   it: {
-    legal: "Informazioni precontrattuali, condizioni di vendita e modulo di recesso: PENDING_ADVISER (testi non ancora approvati).",
+    legal: "Condizioni di vendita:",
+    returns: "Recesso e resi (con modulo tipo):",
     withdraw: "Puoi esercitare il diritto di recesso dalla pagina del tuo ordine o da questa pagina:",
     greet: (n: string) => (n ? `Ciao ${n},` : "Ciao,"),
     order: "Ordine", total: "Totale", ship: "Spedizione", items: "Articoli", country: "Paese di consegna",
     est: "Consegna stimata", link: "Segui il tuo ordine (link personale, non condividerlo):",
-    demo: "Questa è un'email del sito dimostrativo (ambiente di prova).",
   },
   en: {
-    legal: "Pre-contractual information, terms of sale and withdrawal form: PENDING_ADVISER (texts not yet approved).",
+    legal: "Terms of sale:",
+    returns: "Withdrawal and returns (with model form):",
     withdraw: "You can exercise your right of withdrawal from your order page or from this page:",
     greet: (n: string) => (n ? `Hello ${n},` : "Hello,"),
     order: "Order", total: "Total", ship: "Shipping", items: "Items", country: "Delivery country",
     est: "Estimated delivery", link: "Follow your order (personal link, do not share it):",
-    demo: "This is an email from the demo shop (test environment).",
   },
 } as const;
 
@@ -49,8 +50,8 @@ export async function buildEmail(d: Db, orderId: number, kind: EmailKind, extra:
   const t = T[o.locale];
   const sum = await summary(d, o, items);
   const link = orderLink(o);
-  const withdrawalUrl = link.replace(/\/order\/.*/, "/withdrawal");
-  const foot = `\n\n${t.link}\n${link}\n\n${t.withdraw}\n${withdrawalUrl}\n\n${t.legal}\n${t.demo}\n`;
+  const base = link.replace(/\/order\/.*/, "");
+  const foot = `\n\n${t.link}\n${link}\n\n${t.withdraw}\n${base}/withdrawal\n\n${t.legal}\n${base}/terms\n${t.returns}\n${base}/returns\n`;
   const it = o.locale === "it";
   switch (kind) {
     case "order_confirmation":
@@ -84,7 +85,7 @@ type Sender = (m: Message) => Promise<void>;
 export function resendSender(env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Sender {
   return async (m) => {
     const from = env.EMAIL_FROM;
-    if (!from) throw new Error("EMAIL_FROM is not set (e.g. \"Bottega <ordini@your-verified-domain>\")");
+    if (!from) throw new Error("EMAIL_FROM is not set (e.g. \"Casa Bottega <ordini@your-verified-domain>\")");
     const res = await fetchImpl("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -103,9 +104,34 @@ export function resendSender(env: NodeJS.ProcessEnv = process.env, fetchImpl: ty
   };
 }
 
-/** Without RESEND_API_KEY the fake adapter only stores messages and never delivers them. */
+type Transport = { sendMail(m: Record<string, unknown>): Promise<unknown> };
+
+/**
+ * Plain SMTP, e.g. a Gmail account with an app password (no domain needed). Same plain-text messages as the Resend adapter.
+ * SMTP has no idempotency key: if the connection drops after the server accepted a message, a retry could send it twice.
+ */
+export function smtpSender(env: NodeJS.ProcessEnv = process.env, transport?: Transport): Sender {
+  const t: Transport =
+    transport ??
+    nodemailer.createTransport({
+      host: env.SMTP_HOST || "smtp.gmail.com",
+      port: Number(env.SMTP_PORT || 465),
+      secure: (env.SMTP_SECURE ?? "true") !== "false",
+      auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+      connectionTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+  return async (m) => {
+    const from = env.EMAIL_FROM || env.SMTP_USER;
+    if (!from) throw new Error("EMAIL_FROM or SMTP_USER is not set");
+    await t.sendMail({ from, to: m.to, subject: m.subject, text: m.body, ...(env.EMAIL_REPLY_TO ? { replyTo: env.EMAIL_REPLY_TO } : {}) });
+  };
+}
+
+/** Resend if RESEND_API_KEY is set, else SMTP if SMTP_USER and SMTP_PASSWORD are set; otherwise the fake adapter only stores messages. */
 export function sender(env: NodeJS.ProcessEnv = process.env): { name: "fake" | "real"; send: Sender } {
   if (env.RESEND_API_KEY) return { name: "real", send: resendSender(env) };
+  if (env.SMTP_USER && env.SMTP_PASSWORD) return { name: "real", send: smtpSender(env) };
   return { name: "fake", send: async () => {} };
 }
 

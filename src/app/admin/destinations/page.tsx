@@ -14,14 +14,14 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
   return (
     <AdminShell user={user}>
       <h1 className="display text-4xl">Destinazioni e spedizione</h1>
-      <p className="mt-2 max-w-prose text-muted">Nessuna destinazione è attiva di default. Un paese diventa acquistabile solo con un prezzo di spedizione e dopo l&apos;approvazione esplicita, dopo la verifica di IVA, spedizione, resi e conformità con il consulente (PENDING_ADVISER). I prezzi di spedizione sono forfettari per paese (PENDING_OWNER: tariffe del corriere).</p>
+      <p className="mt-2 max-w-prose text-muted">Nessuna destinazione è attiva di default. Un paese diventa acquistabile solo con un prezzo di spedizione e dopo l&apos;approvazione esplicita. Approva un paese dopo aver verificato con il commercialista IVA e regime fiscale per quella destinazione. I prezzi di spedizione sono forfettari per paese: usa le tariffe del tuo corriere.</p>
       <div className="mt-4"><Notice saved={sp.saved} error={sp.error} /></div>
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {rows.map((r) => (
           <li key={r.country} className="grid gap-4 p-4 lg:grid-cols-2">
             <div>
               <p className="font-medium">{r.name} ({r.country}) {r.approved ? <span className="badge ml-2 bg-[#dff0ec] text-[#00574e]">Acquistabile</span> : null}</p>
-              <p className="text-sm text-muted">{r.approved ? "Approvata" : `Non approvata · ${r.note}`} · Spedizione: {r.shipping_minor == null ? "da impostare" : formatPrice(r.shipping_minor, "it")}</p>
+              <p className="text-sm text-muted">{r.approved ? "Approvata" : "Non approvata"} · Spedizione: {r.shipping_minor == null ? "da impostare" : formatPrice(r.shipping_minor, "it")}</p>
               <form action={toggleDestinationAction} className="mt-3 flex flex-wrap items-center gap-2">
                 <input type="hidden" name="country" value={r.country} />
                 {r.approved ? (

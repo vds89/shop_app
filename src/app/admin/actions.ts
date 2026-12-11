@@ -451,7 +451,7 @@ export async function toggleDestinationAction(f: FormData) {
   }
   if (approve) {
     const d = await db.one<{ shipping_minor: number | null }>("SELECT shipping_minor FROM destinations WHERE country = ?", [country]);
-    if (d?.shipping_minor == null) redirect(`/admin/destinations?error=${encodeURIComponent("Imposta prima il prezzo di spedizione (PENDING_OWNER).")}`);
+    if (d?.shipping_minor == null) redirect(`/admin/destinations?error=${encodeURIComponent("Imposta prima il prezzo di spedizione.")}`);
   }
   await db.exec("UPDATE destinations SET approved = ?, updated_at = ? WHERE country = ?", [approve ? 1 : 0, Date.now(), country]);
   await audit(user.id, approve ? "destination.approve" : "destination.revoke", "destination", country);

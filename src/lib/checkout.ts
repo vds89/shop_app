@@ -10,7 +10,8 @@ import { makeToken, newPublicRef, sha256, TOKEN_DAYS } from "@/lib/orders";
 import { releaseStock, reserveOne } from "@/lib/stock";
 import { recordFailure, tooManyFailures } from "@/lib/auth";
 
-export const TERMS_VERSION = "demo-0 (PENDING_ADVISER)";
+/** Matches the "last updated" date of the terms and withdrawal texts in src/lib/legal.ts; bump both together. */
+export const TERMS_VERSION = "2026-12-10";
 export const SESSION_MINUTES = 32;
 export const MAX_LINES = 20;
 export const MAX_QTY = 10;
